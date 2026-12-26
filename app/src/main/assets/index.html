@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1"><meta name="theme-color" content="#fbf4e5"><title>英语牧场</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<header class="app-head"><div class="brand"><div class="brand-mark" aria-hidden="true">🌿</div><div><h1>英语牧场</h1><span id="dayLabel">每天进步一点点</span></div></div><div class="top-wallet"><div class="wallet rice"><span>🌾</span><b id="rice">0</b></div><div class="wallet gold"><span>🪙</span><b id="gold">0</b></div></div></header>
+<main>
+<section id="farmPage" class="page active" aria-label="牧场">
+ <div class="welcome"><div class="welcome-copy"><span class="eyebrow">我的小小牧场</span><h2>今天也来<br>照顾牧场吧！</h2><p>学习英语，收获成长。</p><button class="primary small" id="farmLearn">去学习 <span>›</span></button></div><div class="hero-art"><div class="art hero-coop" data-art="6"></div><div class="art hero-hen" data-art="7"></div><div class="art hero-crop" data-art="3"></div></div></div>
+ <div id="careBox" class="care-card"></div>
+ <div class="section-heading"><h2>我的农田</h2><span id="fieldCount" class="subtle"></span></div><div id="plotGrid" class="farm-grid"></div>
+ <div class="section-heading"><h2>小鸡舍</h2><span id="henCount" class="subtle"></span></div><div id="henGrid" class="farm-grid"></div>
+ <div class="section-heading"><h2>童话鱼塘</h2><span id="pondCount" class="subtle"></span></div><div id="pondGrid" class="farm-grid"></div>
+ <div class="bottom-note">忘记照料也不用担心，小植物和小动物会等待你回来。</div>
+</section>
+<section id="learnPage" class="page" aria-label="英语学习">
+ <div class="section-heading first"><h2>每日英语挑战</h2><span class="badge">奖励 🌾 10</span></div>
+ <div class="learn-bar"><div class="learn-info"><div><b id="learnCount">0 / 10</b><small>今日已完成</small></div><select id="bookSelect" aria-label="选择英语教材"><option value="3-2">三年级下册</option><option value="4-1">四年级上册</option></select></div><div class="track"><i id="learnProgress"></i></div></div>
+ <div id="quiz"></div>
+ <div class="note">听一听、读一读、补上字母。答错了可以再试，每天最多奖励10颗米粒。</div>
+</section>
+<section id="marketPage" class="page" aria-label="市场">
+ <div class="market-banner"><div><div class="eyebrow">欢迎来到</div><h2>牧场小市场</h2><p>用努力换来小小的丰收。</p></div><div class="art market-art" data-art="12"></div></div>
+ <div class="market-tabs" id="marketTabs"><button data-tab="buy" class="active">兑换资源</button><button data-tab="sell">出售农产</button><button data-tab="expand">扩建牧场</button></div>
+ <div id="marketGrid"></div>
+</section>
+<section id="bagPage" class="page" aria-label="仓库">
+ <div class="section-heading first"><h2>我的小仓库</h2><span class="subtle">所有收获</span></div>
+ <div class="bag-summary"><span>🌾 <b id="bagRice">0</b> 米粒</span><span>🪙 <b id="bagGold">0</b> 金币</span></div>
+ <div class="section-heading"><h2>育成资源</h2></div><div id="bagItems" class="bag-grid"></div>
+ <div class="section-heading"><h2>农产品</h2></div><div id="bagGoods" class="bag-grid"></div>
+ <button class="primary wide" id="bagMarket">前往市场</button>
+</section>
+</main>
+<nav class="bottom-nav" aria-label="主菜单"><button data-page="farm" class="active"><span>🏡</span>牧场<i id="careDot"></i></button><button data-page="learn"><span>📚</span>英语</button><button data-page="market"><span>🛒</span>市场</button><button data-page="bag"><span>🎒</span>仓库</button></nav>
+<div class="toast" id="toast" role="status"></div>
+<div class="modal" id="modal" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div class="grip"></div><div class="sheet-head"><h2 id="modalTitle"></h2><button id="closeModal" class="close" aria-label="关闭">×</button></div><div id="modalBody" class="sheet-body"></div></div></div>
+<script src="words.js"></script><script src="game.js"></script><script src="ui.js"></script>
+</body></html>
