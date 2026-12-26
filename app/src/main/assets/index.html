@@ -5,12 +5,13 @@
 <header class="app-head"><div class="brand"><div class="brand-mark" aria-hidden="true">🌿</div><div><h1>英语牧场</h1><span id="dayLabel">每天进步一点点</span></div></div><div class="top-wallet"><div class="wallet rice"><span>🌾</span><b id="rice">0</b></div><div class="wallet gold"><span>🪙</span><b id="gold">0</b></div></div></header>
 <main>
 <section id="farmPage" class="page active" aria-label="牧场">
- <div class="welcome"><div class="welcome-copy"><span class="eyebrow">我的小小牧场</span><h2>今天也来<br>照顾牧场吧！</h2><p>学习英语，收获成长。</p><button class="primary small" id="farmLearn">去学习 <span>›</span></button></div><div class="hero-art"><div class="art hero-coop" data-art="6"></div><div class="art hero-hen" data-art="7"></div><div class="art hero-crop" data-art="3"></div></div></div>
- <div id="careBox" class="care-card"></div>
- <div class="section-heading"><h2>我的农田</h2><span id="fieldCount" class="subtle"></span></div><div id="plotGrid" class="farm-grid"></div>
- <div class="section-heading"><h2>小鸡舍</h2><span id="henCount" class="subtle"></span></div><div id="henGrid" class="farm-grid"></div>
- <div class="section-heading"><h2>童话鱼塘</h2><span id="pondCount" class="subtle"></span></div><div id="pondGrid" class="farm-grid"></div>
- <div class="bottom-note">忘记照料也不用担心，小植物和小动物会等待你回来。</div>
+ <div class="farm-hud"><div class="farm-day"><b>我的牧场</b><span id="farmStats"></span></div><button id="careBtn" class="world-care"><span aria-hidden="true">✿</span><span id="careSummary">今日照料</span><b id="careCount"></b></button></div>
+ <div class="world-stage">
+  <canvas id="farmCanvas" tabindex="0" aria-label="可互动像素牧场地图，点击农田、母鸡、鸡舍、鱼塘或扩建标牌；也可使用照料清单进行操作。">请使用照料清单操作牧场。</canvas>
+  <div class="world-controls"><button id="zoomIn" aria-label="放大地图">＋</button><button id="zoomOut" aria-label="缩小地图">−</button><button id="mapOverview" aria-label="查看牧场全景">⌂</button></div>
+  <div class="world-key"><span>点按场景照料 · 拖动查看</span></div>
+ </div>
+ <div class="farm-tools"><button id="farmLearn" class="farm-shortcut"><span>📖</span><b>学习</b><small id="farmLearnCount"></small></button><button id="farmExpand" class="farm-shortcut"><span>🪵</span><b>扩建牧场</b></button><button id="farmReminder" class="farm-shortcut"><span>🔔</span><b>提醒</b></button></div>
 </section>
 <section id="learnPage" class="page" aria-label="英语学习">
  <div class="section-heading first"><h2>每日英语挑战</h2><span class="badge">奖励 🌾 10</span></div>
@@ -34,5 +35,5 @@
 <nav class="bottom-nav" aria-label="主菜单"><button data-page="farm" class="active"><span>🏡</span>牧场<i id="careDot"></i></button><button data-page="learn"><span>📚</span>英语</button><button data-page="market"><span>🛒</span>市场</button><button data-page="bag"><span>🎒</span>仓库</button></nav>
 <div class="toast" id="toast" role="status"></div>
 <div class="modal" id="modal" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div class="grip"></div><div class="sheet-head"><h2 id="modalTitle"></h2><button id="closeModal" class="close" aria-label="关闭">×</button></div><div id="modalBody" class="sheet-body"></div></div></div>
-<script src="words.js"></script><script src="game.js"></script><script src="ui.js"></script>
+<script src="words.js"></script><script src="game.js"></script><script src="farm-world.js"></script><script src="ui.js"></script>
 </body></html>
