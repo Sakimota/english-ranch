@@ -137,7 +137,8 @@ function layout(s){const yard={x:180,y:96,w:126,h:104+Math.max(0,Math.ceil(s.hen
   slots=Array.from({length:6},(_,i)=>({type:'decor',index:i,x:i%2===0?23:187,y:garden.y+5+Math.floor(i/2)*54,w:110,h:50}));
   height=garden.y+garden.h+24;
  }
- return{width:W,height,baseHeight,yard,henCount:s.hens.length,plots,ponds,nextPlot,nextPond,barns,garden,slots,house:{type:'house',x:25,y:24,w:86,h:70},coop:{type:'coop',x:213,y:30,w:62,h:60}}}
+ const nextBarn=barns.length?null:{type:'expandBarn',x:136,y:baseHeight-82,w:48,h:39};
+ return{width:W,height,baseHeight,yard,henCount:s.hens.length,plots,ponds,nextPlot,nextPond,nextBarn,barns,garden,slots,house:{type:'house',x:25,y:24,w:86,h:70},coop:{type:'coop',x:213,y:30,w:62,h:60}}}
 function henPos(h,i,lay,t){
  const zone=Math.floor(i/8),j=i%8,cols=lay.henCount<=2?Math.max(1,lay.henCount):4;
  const cellW=(lay.yard.w-22)/cols,rows=lay.henCount<=4?1:2;
@@ -184,12 +185,21 @@ function draw(ctx,s,t,view,camera,effects=[],night=(new Date().getHours()<8||new
  const meadowY=l.nextPlot.y+64;
  if(meadowY+38<l.baseHeight-32&&visible(meadowY,65)){
   for(let i=0;i<11;i++)flower(ctx,24+(i*17)%101,meadowY+8+(i*13)%30,i);
-  tree(ctx,49,meadowY+36,1,t);tree(ctx,98,meadowY+49,1,t);bush(ctx,67,meadowY+41,1);
-  bench(ctx,106,meadowY+9);
+  // Draw overlapping scenery from back to front (bottom/ground contact y). The bench
+  // is behind this foreground tree, not pasted over its canopy.
+  const props=[{y:meadowY+20,draw:()=>bench(ctx,106,meadowY+9)},
+   {y:meadowY+36,draw:()=>tree(ctx,49,meadowY+36,1,t)},
+   {y:meadowY+49,draw:()=>tree(ctx,98,meadowY+49,1,t)},
+   {y:meadowY+49,draw:()=>bush(ctx,67,meadowY+41,1)}];
+  props.sort((a,b)=>a.y-b.y).forEach(v=>v.draw());
  }
  if(s.ponds.length===0&&visible(324,40)){
   for(let i=0;i<8;i++)flower(ctx,205+i*12,326+(i%2)*8,i);
   bench(ctx,244,346);bush(ctx,207,349,1);bush(ctx,290,346,1);
+ }
+ // Mark the entrance to the future dairy annex without reserving a large empty field.
+ if(l.nextBarn&&visible(l.nextBarn.y,45)){const r=l.nextBarn,x=r.x+r.w/2,y=r.y+24;
+  sign(ctx,x,y,'25');label(ctx,'BARN',x,y+10);bubble(ctx,x,y-17,'plus',t);hits.push(r);
  }
  // Dairy annex and dedicated decoration garden, connected to the original path.
  for(const b of l.barns){if(!visible(b.y-12,100))continue;pathH(ctx,112,b.y+42,101,12);barn(ctx,b.x+5,b.y+6);hits.push(b);
@@ -233,12 +243,12 @@ function draw(ctx,s,t,view,camera,effects=[],night=(new Date().getHours()<8||new
  ctx.setTransform(1,0,0,1,0,0);return{layout:l,hits,transform:{x:ox,y:oy,z}};
 }
 function hitAt(frame,x,y){const p=frame.transform,xx=(x-p.x)/p.z,yy=(y-p.y)/p.z;for(let i=frame.hits.length-1;i>=0;i--){let r=frame.hits[i];const top=(r.type==='plot'||r.type==='expandPlot')?r.y-15:r.type==='pond'?r.y-7:r.y;if(xx>=r.x&&xx<=r.x+r.w&&yy>=top&&yy<=r.y+r.h)return r;}return null}
-function mount(canvas,onSelect){
+function mount(canvas,onSelect,nightMode=()=>M.isNight()){
  const context=canvas.getContext('2d',{alpha:false});let state=null,active=false,raf=0,lastDraw=0,frame=null,effects=[],lastWorld=null,view={width:320,height:420},camera={x:160,y:201,zoom:1},pointer=null,lastT=0;
  function fit(){if(!state)return;const l=layout(state);camera={x:l.width/2,y:l.height/2,zoom:Math.min(view.width/l.width,view.height/l.height)};}
  function resize(){const rect=canvas.getBoundingClientRect();if(!rect.width||!rect.height)return;const next={width:320,height:Math.max(200,Math.round(320*rect.height/rect.width))};if(next.width!==view.width||next.height!==view.height||canvas.width!==next.width||canvas.height!==next.height){view=next;canvas.width=view.width;canvas.height=view.height;fit()}}
  function restrict(){if(!state)return;let l=layout(state),hw=view.width/(2*camera.zoom),hh=view.height/(2*camera.zoom);camera.x=hw*2>=l.width?l.width/2:clamp(camera.x,hw,l.width-hw);camera.y=hh*2>=l.height?l.height/2:clamp(camera.y,hh,l.height-hh)}
- function renderAt(time){if(!state||!active||!context)return;lastT=time/1000;effects=effects.filter(e=>lastT-e.start<1.1);frame=draw(context,state,lastT,view,camera,effects)}
+ function renderAt(time){if(!state||!active||!context)return;lastT=time/1000;effects=effects.filter(e=>lastT-e.start<1.1);frame=draw(context,state,lastT,view,camera,effects,nightMode())}
  function loop(time){raf=0;if(!active)return;if(time-lastDraw>=40){lastDraw=time;resize();renderAt(time)}raf=requestAnimationFrame(loop)}
  function setActive(v){active=!!v;if(active){resize();if(!raf)raf=requestAnimationFrame(loop)}else if(raf){cancelAnimationFrame(raf);raf=0;pointer=null;}}
  function setState(s){state=s;const size=layout(s).height;if(lastWorld!==size){lastWorld=size;fit();restrict()}if(active){resize();renderAt(performance.now());}}
@@ -249,7 +259,7 @@ function mount(canvas,onSelect){
  canvas.addEventListener('pointerup',e=>{if(!pointer||pointer.id!==e.pointerId)return;const p=point(e),drag=pointer.drag;pointer=null;if(!drag&&frame){const target=hitAt(frame,p.x,p.y);if(target)onSelect(target)}});
  canvas.addEventListener('pointercancel',()=>{pointer=null});
  canvas.addEventListener('keydown',e=>{let acted=true;if(e.key==='ArrowUp')camera.y-=25/camera.zoom;else if(e.key==='ArrowDown')camera.y+=25/camera.zoom;else if(e.key==='ArrowLeft')camera.x-=25/camera.zoom;else if(e.key==='ArrowRight')camera.x+=25/camera.zoom;else if(e.key==='+')zoom(1.2);else if(e.key==='-')zoom(1/1.2);else acted=false;if(acted){e.preventDefault();restrict();renderAt(performance.now())}});
- function focusArea(type){if(!state)return;const l=layout(state);let target=type==='garden'?l.garden:type==='barn'&&l.barns.length?l.barns[0]:null;if(!target)return;camera.zoom=Math.min(1.1,view.width/l.width);camera.x=l.width/2;camera.y=target.y+target.h/2;restrict();renderAt(performance.now());}
+ function focusArea(type,id){if(!state)return;const l=layout(state);let target=type==='garden'?l.garden:type==='barn'&&l.barns.length?(l.barns.find(b=>b.id===id)||l.barns[0]):type==='barn'?l.nextBarn:null;if(!target)return;camera.zoom=Math.min(1.1,view.width/l.width);camera.x=l.width/2;camera.y=target.y+target.h/2;restrict();renderAt(performance.now());}
  return {setState,setActive,zoom,focusArea,overview(){fit();renderAt(performance.now())},flash(id,kind){if(id!=null)effects.push({id,kind,start:performance.now()/1000})},getFrame:()=>frame};
 }
 const api={layout,draw,hitAt,henPos,cowPos,icon,mount};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.RanchWorld=api;

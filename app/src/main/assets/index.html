@@ -3,6 +3,7 @@
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1"><meta name="theme-color" content="#fbf4e5"><title>英语牧场</title><link rel="stylesheet" href="style.css"></head>
 <body>
 <header class="app-head"><div class="brand"><div class="brand-mark" aria-hidden="true">🌿</div><div><h1>英语牧场</h1><span id="dayLabel">每天进步一点点</span></div></div><div class="top-wallet"><div class="wallet rice"><span>🌾</span><b id="rice">0</b></div><div class="wallet gold"><span>🪙</span><b id="gold">0</b></div></div></header>
+<button id="devBadge" type="button" hidden>开发者测试中 · 点击打开面板</button>
 <main>
 <section id="farmPage" class="page active" aria-label="牧场">
  <div class="farm-hud"><div class="farm-day"><b>我的牧场</b><span id="farmStats"></span><span id="dayPhase" class="day-phase"></span></div><button id="careBtn" class="world-care"><span aria-hidden="true">✿</span><span id="careSummary">今日照料</span><b id="careCount"></b></button></div>
@@ -31,7 +32,7 @@
  <div class="section-heading"><h2>育成资源</h2></div><div id="bagItems" class="bag-grid"></div>
  <div class="section-heading"><h2>农产品</h2></div><div id="bagGoods" class="bag-grid"></div>
  <button class="primary wide" id="bagMarket">前往市场</button>
- <div class="section-heading"><h2>游戏设置</h2><span class="subtle">1.2</span></div>
+ <div class="section-heading"><h2>游戏设置</h2><span id="versionLabel" class="subtle version-label">1.2.1</span></div>
  <div class="settings-card"><button id="musicSettings" class="outline wide">♫ 背景音乐设置</button><button id="dataSettings" class="outline wide">💾 备份与恢复</button><button id="reminderSettings" class="outline wide">🔔 照料提醒</button></div>
 </section>
 </main>
@@ -39,5 +40,5 @@
 <div class="toast" id="toast" role="status"></div>
 <div class="modal" id="modal" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div class="grip"></div><div class="sheet-head"><h2 id="modalTitle"></h2><button id="closeModal" class="close" aria-label="关闭">×</button></div><div id="modalBody" class="sheet-body"></div></div></div>
 <input type="file" id="backupPicker" accept=".json,application/json" hidden>
-<script src="words.js"></script><script src="game.js"></script><script src="farm-world.js"></script><script src="ui.js"></script>
+<script src="words.js"></script><script src="game.js"></script><script src="farm-world.js"></script><script src="developer.js"></script><script src="ui.js"></script>
 </body></html>

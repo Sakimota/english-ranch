@@ -1,28 +1,33 @@
 'use strict';
-const M=Ranch, KEY='english_ranch_v1', $=id=>document.getElementById(id);
+const M=Ranch,D=RanchDev, KEY='english_ranch_v1', $=id=>document.getElementById(id);
 let stored;try{stored=JSON.parse(localStorage.getItem(KEY)||'null')}catch(_){}
 let state=M.init(stored),guideTab='crop',learnMode='daily',reviewKey='',reviewStage='listen',reviewHeard=false,page='farm',tab='buy',quizStage='listen',quizKey='',heard=false,wordAudio=null,toastTimer=null,anim=null;
+let dev=null,realState=null;
+const testFlag=k=>!!dev?.flags[k];
+const canGold=n=>testFlag('free')||state.gold>=n;
+const nightNow=()=>D.isNight(dev);
 const E=(t,c,txt)=>{const el=document.createElement(t);if(c)el.className=c;if(txt!==undefined)el.textContent=txt;return el};
 const pos=i=>((i%4)*100/3)+'% '+(Math.floor(i/4)*100/3)+'%';
 function sprite(i,cls=''){const el=E('div','art '+cls);if(typeof i==='string'){el.style.backgroundImage='url(icons12/'+i+'.png)';el.style.backgroundSize='contain';el.style.backgroundPosition='center';el.classList.add('pixel-art')}else el.style.backgroundPosition=pos(i);el.setAttribute('aria-hidden','true');return el;}
 function hydrate(){document.querySelectorAll('[data-art]').forEach(el=>el.style.backgroundPosition=pos(Number(el.dataset.art)));}
 function store(){
+ if(dev)return; // Test state is memory-only. Never touch real saves or native care reminders.
  localStorage.setItem(KEY,JSON.stringify(state));
  if(window.FarmBridge){const t=M.todo(state);try{FarmBridge.syncCare(state.lastDay,t.water+t.chicken+t.fish+t.cow,t.harvest,state.hens.length+state.cows.length+state.plots.filter(p=>p.crop&&!M.cropReady(p)).length+state.ponds.filter(p=>p.stocked&&p.growth<3).length);}catch(_){}}
 }
-function dateRefresh(){if(M.advance(state,M.dateKey())){quizStage='listen';quizKey='';heard=false;stopAudio();store();return true;}return false;}
+function dateRefresh(){if(dev)return false;if(M.advance(state,M.dateKey())){quizStage='listen';quizKey='';heard=false;stopAudio();store();return true;}return false;}
 function toast(text,bad=false){const el=$('toast');el.textContent=text;el.classList.toggle('error',bad);el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2200);}
 function walletBounce(kind){let el=document.querySelector(kind==='gold'?'.wallet.gold':'.wallet.rice');el.classList.remove('bounce');void el.offsetWidth;el.classList.add('bounce')}
-function act(fn,args,actionId=null){dateRefresh();const r=fn(state,...args);if(r.ok){anim=actionId;store();render();if(actionId!=null)world.flash(actionId,r.kind);if(r.kind==='gold'||r.kind==='rice')walletBounce(r.kind);toast(r.text);}else toast(r.text,true);return r;}
+function act(fn,args,actionId=null){dateRefresh();const r=dev?D.act(dev,fn,args):fn(state,...args);if(r.ok){anim=actionId;store();render();if(actionId!=null)world.flash(actionId,r.kind);if(r.kind==='gold'||r.kind==='rice')walletBounce(r.kind);toast(r.text);}else toast(r.text,true);return r;}
 function showPage(id,marketTab){if(!['farm','learn','market','bag'].includes(id))return;dateRefresh();if(id!=='learn')stopAudio();page=id;if(marketTab)tab=marketTab;
  document.querySelectorAll('.page').forEach(el=>el.classList.toggle('active',el.id===id+'Page'));document.querySelectorAll('.bottom-nav button').forEach(b=>{b.classList.toggle('active',b.dataset.page===id);b.setAttribute('aria-current',b.dataset.page===id?'page':'false')});render();window.scrollTo(0,0);
 }
-function render(){dateRefresh();document.body.classList.toggle('farm-mode',page==='farm');world.setActive(page==='farm'&&!document.hidden);$('dayLabel').textContent=state.lastDay.replace(/-/g,' · ');$('rice').textContent=state.rice;$('gold').textContent=state.gold;
+function render(){dateRefresh();$('devBadge').hidden=!dev;document.body.classList.toggle('farm-mode',page==='farm');world.setActive(page==='farm'&&!document.hidden);$('dayLabel').textContent=state.lastDay.replace(/-/g,' · ');$('rice').textContent=state.rice;$('gold').textContent=state.gold;
  const t=M.todo(state);$('careDot').hidden=!(t.water+t.chicken+t.fish+t.cow+t.harvest);
  if(page==='farm')renderFarm();else if(page==='learn')renderQuiz();else if(page==='market')renderMarket();else renderBag();
 }
 function button(label,fn,cls='primary',disabled=false){const b=E('button',cls,label);b.type='button';b.disabled=disabled;b.onclick=fn;return b;}
-const world=RanchWorld.mount($('farmCanvas'),openFarmObject);
+const world=RanchWorld.mount($('farmCanvas'),openFarmObject,nightNow);
 function renderFarm(){
  updateDayPhase();
  const t=M.todo(state),n=t.water+t.chicken+t.fish+t.cow+t.harvest;
@@ -48,11 +53,11 @@ function openFarmObject(hit){
  dateRefresh();render();
  const id=hit.id;
  if(hit.type==='house'){closeModal();showPage('learn');return}
- if(hit.type==='expandPlot'||hit.type==='expandPond'){
-  const key=hit.type==='expandPlot'?'plot':'pond',e=M.EXPANSION[key],body=openModal(e.name);
-  detail(body,e.art,e.cost+' 金币','扩建后，新设施会自动出现在你的牧场地图中。');
+ if(hit.type==='expandPlot'||hit.type==='expandPond'||hit.type==='expandBarn'){
+  const key=hit.type==='expandPlot'?'plot':hit.type==='expandPond'?'pond':'barn',e=M.EXPANSION[key],body=openModal(e.name);
+  detail(body,e.art,e.cost+' 金币',key==='barn'?'牛栏位于牧场下方，扩建后沿中央小路继续往下即可到达。每栏可养2头奶牛。':'扩建后，新设施会自动出现在你的牧场地图中。');
   body.append(E('p','sheet-note','目前拥有 '+state.gold+' 金币'));
-  body.append(button(state.gold>=e.cost?'确认扩建':'金币不足',()=>{if(act(M.expand,[key]).ok)closeModal()},'primary wide',state.gold<e.cost));marketLink(body,'expand','查看所有扩建项目');return;
+  body.append(button(canGold(e.cost)?'确认扩建':'金币不足',()=>purchaseExpansion(key),'primary wide',!canGold(e.cost)));marketLink(body,'expand','查看所有扩建项目');return;
  }
  if(hit.type==='coop'){openCoop();return}
  if(hit.type==='decor'){openDecorSlot(hit.index);return}
@@ -99,7 +104,7 @@ function openBarn(id){
  const index=state.barns.findIndex(x=>x.id===id);if(index<0)return;const cows=state.cows.slice(index*2,index*2+2),body=openModal('牛栏 '+(index+1)+' · '+cows.length+'/2');
  detail(body,'barn','每个牛栏可养2头奶牛','奶牛每日需1袋牛饲料，牛奶售价4金币/瓶。');
  cows.forEach(c=>worldListRow(body,'奶牛 '+(state.cows.indexOf(c)+1),(c.fed===state.lastDay?'已喂食':'待喂食')+(c.milk?' · 可收奶 '+c.milk+' 瓶':''),{type:'cow',id:c.id}));
- if(cows.length<2&&state.cows.length<M.cowCapacity(state))body.append(button('购买奶牛 · 20 金币',()=>{if(act(M.expand,['cow']).ok)openBarn(id)},'primary wide',state.gold<20));
+ if(cows.length<2&&state.cows.length<M.cowCapacity(state))body.append(button('购买奶牛 · 20 金币',()=>{if(act(M.expand,['cow']).ok)openBarn(id)},'primary wide',!canGold(20)));
  marketLink(body,'expand','前往扩建市场');
 }
 function guideText(key){
@@ -154,9 +159,9 @@ function openModal(title){if($('modal').hidden)lastFocus=document.activeElement;
 function closeModal(){if($('modal').hidden)return false;$('modal').hidden=true;document.body.classList.remove('modal-open');if(lastFocus&&lastFocus.focus)lastFocus.focus();return true;}
 window.closeRanchPopup=closeModal;$('closeModal').onclick=closeModal;$('modal').onclick=e=>{if(e.target===$('modal'))closeModal()};document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});
 function openSeeds(id){let body=openModal('选择种子');body.append(E('p','sheet-note','播种需要1个种子，播种当天记得浇水。'));let grid=E('div','seed-select');for(const key of Object.keys(M.crops)){let c=M.crops[key],res=M.RES[c.seed],n=state.items[c.seed];let el=E('div','market-card');el.append(sprite(res.art),E('h3','',res.name),E('div','stock',c.days+' 天 · 收 '+c.yield+' 个'),E('div','stock','拥有 '+n+' 个'),button(n?'播种':'种子不足',()=>{const r=act(M.plant,[id,key],id);if(r.ok)closeModal()},'primary wide',!n));grid.append(el)}body.append(grid,button('前往市场兑换种子',()=>{closeModal();showPage('market','buy')},'outline wide'));}
-function openReminder(){let body=openModal('牧场提醒');let row=E('div','sheet-row');row.append(E('b','','手机每日提醒'));let enabled=state.notification.enabled;let toggle=button(' ',()=>{enabled=!enabled;toggle.classList.toggle('on',enabled);toggle.setAttribute('aria-checked',String(enabled))},'switch'+(enabled?' on':''));toggle.setAttribute('role','switch');toggle.setAttribute('aria-label','开启每日提醒');toggle.setAttribute('aria-checked',String(enabled));row.append(toggle);body.append(row);
+function openReminder(){let body=openModal('牧场提醒');if(dev)body.append(E('p','sheet-note','测试模式：仅测试此页面及设置，不触发手机真实通知。'));let row=E('div','sheet-row');row.append(E('b','','手机每日提醒'));let enabled=state.notification.enabled;let toggle=button(' ',()=>{enabled=!enabled;toggle.classList.toggle('on',enabled);toggle.setAttribute('aria-checked',String(enabled))},'switch'+(enabled?' on':''));toggle.setAttribute('role','switch');toggle.setAttribute('aria-label','开启每日提醒');toggle.setAttribute('aria-checked',String(enabled));row.append(toggle);body.append(row);
  let timeRow=E('label','sheet-row');timeRow.append(E('span','','提醒时间'));let input=document.createElement('input');input.type='time';input.value=state.notification.time;timeRow.append(input);body.append(timeRow,E('p','sheet-note','牧场内一直会显示待浇水、待喂食和可收获项目。开启手机提醒后，系统将在所选时间附近提醒你未完成的照料；需授权安卓通知，具体时间可能受系统省电设置影响。'));
- body.append(button('保存设置',()=>{if(enabled&&!window.FarmBridge){toast('此预览只支持应用内提醒；安装 APK 后可开启手机提醒',true);return;}state.notification={enabled,time:input.value||'19:00'};store();if(window.FarmBridge)try{FarmBridge.configureReminder(enabled,state.notification.time)}catch(_){}closeModal();toast('提醒设置已保存')},'primary wide'));
+ body.append(button('保存设置',()=>{if(enabled&&!window.FarmBridge&&!dev){toast('此预览只支持应用内提醒；安装 APK 后可开启手机提醒',true);return;}state.notification={enabled,time:input.value||'19:00'};store();if(window.FarmBridge&&!dev)try{FarmBridge.configureReminder(enabled,state.notification.time)}catch(_){}closeModal();toast('提醒设置已保存')},'primary wide'));
 }
 function stopAudio(){if(wordAudio){let a=wordAudio;wordAudio=null;a.pause();a.removeAttribute('src');a.load();}ducked=false;adjustMusic();}
 function playWord(w,callback=()=>{}){stopAudio();try{const a=new Audio('audio/'+w.audio);wordAudio=a;ducked=true;adjustMusic();a.addEventListener('ended',()=>{if(wordAudio===a){wordAudio=null;ducked=false;adjustMusic()}},{once:true});const failed=()=>{if(wordAudio===a){wordAudio=null;ducked=false;adjustMusic();toast('语音暂时无法播放，请重新打开应用',true)}};a.addEventListener('error',failed,{once:true});a.play().then(()=>{if(wordAudio===a)callback()}).catch(failed);}catch(_){ducked=false;adjustMusic();toast('语音暂时无法播放',true)}}
@@ -188,6 +193,7 @@ function renderQuiz(){
    const submit=()=>{if(dateRefresh()){render();return;}if(inputs.some(x=>!x.value)){msg.textContent='请先填完所有空格';return;}let r=M.learn(state,BOOKS,inputs.map(x=>x.value).join(''));if(!r.ok){store();$('wrongCount').textContent=M.reviewList(state,BOOKS).length;msg.textContent=r.text;msg.style.color='var(--red)';toast(r.text,true);return;}stopAudio();store();heard=false;quizStage='listen';quizKey='';render();walletBounce('rice');toast(r.text)};
    card.append(row,msg,button('提交拼写',submit,'primary wide'),button('返回跟读',()=>{quizStage='listen';renderQuiz()},'outline wide'));
  }
+ if(testFlag('learning'))card.append(button('测试：直接完成本词',()=>{if(!dev)return;const r=D.learnOne(dev,BOOKS);if(r.ok){resetQuiz();render();}toast(r.text,!r.ok)},'outline wide'));
  box.append(card);
 }
 $('bookSelect').onchange=e=>{state.book=e.target.value;quizKey='';heard=false;stopAudio();store();renderQuiz()};
@@ -218,7 +224,7 @@ function renderReview(list){
  }
  box.append(card);
 }
-function updateDayPhase(){const night=M.isNight();document.body.classList.toggle('ranch-night',night);$('dayPhase').textContent=night?'🌙 夜晚 · 18:00 – 08:00':'☀️ 白天 · 08:00 – 18:00';}
+function updateDayPhase(){const night=nightNow();document.body.classList.toggle('ranch-night',night);$('dayPhase').textContent=dev&&dev.phase!=='auto'?(night?'🌙 测试夜晚':'☀️ 测试白天'):(night?'🌙 夜晚 · 18:00 – 08:00':'☀️ 白天 · 08:00 – 18:00');}
 const bgm=new Audio('music/ranch-bgm.mp3');bgm.loop=true;bgm.preload='auto';
 let audioUnlocked=false,appPaused=false,ducked=false;
 function adjustMusic(){const enabled=state.music.enabled&&!document.hidden&&!appPaused;bgm.volume=Math.max(0,Math.min(1,state.music.volume/100*(ducked ? 0.10 : 1)*.5));if(!enabled){bgm.pause();return}if(audioUnlocked&&bgm.paused)bgm.play().catch(()=>{});}
@@ -231,12 +237,14 @@ function openMusic(){const body=openModal('背景音乐');const info=E('p','shee
  body.append(info,row,bar,button('完成',closeModal,'primary wide'));
 }
 $('musicSettings').onclick=openMusic;
-function openData(){const body=openModal('备份与恢复');body.append(E('p','sheet-note','备份包含米粒、金币、词库进度、错词、动物、农田、图鉴、装饰、库存与设置。请把 JSON 保存到手机“下载”文件夹或云盘，不要只放在应用内部。导入将替换当前存档，请优先导出当前数据。'),button('导出存档 JSON',exportBackup,'primary wide'),button('导入存档 JSON',()=>{if(window.FarmBridge&&FarmBridge.importBackup)FarmBridge.importBackup();else $('backupPicker').click()},'outline wide'));}
+function openData(){const body=openModal('备份与恢复');if(dev){body.append(E('p','sheet-note','测试数据与正式存档隔离。请先退出开发者测试后，再导入或导出正式存档。'),button('返回测试面板',openDevPanel,'primary wide'));return;}body.append(E('p','sheet-note','备份包含米粒、金币、词库进度、错词、动物、农田、图鉴、装饰、库存与设置。请把 JSON 保存到手机“下载”文件夹或云盘，不要只放在应用内部。导入将替换当前存档，请优先导出当前数据。'),button('导出存档 JSON',exportBackup,'primary wide'),button('导入存档 JSON',()=>{if(window.FarmBridge&&FarmBridge.importBackup)FarmBridge.importBackup();else $('backupPicker').click()},'outline wide'));}
 $('dataSettings').onclick=openData;
-function exportBackup(){dateRefresh();store();const raw=M.makeBackup(state);if(window.FarmBridge&&FarmBridge.exportBackup){FarmBridge.exportBackup(raw);return}const a=E('a');a.href=URL.createObjectURL(new Blob([raw],{type:'application/json'}));a.download='英语牧场存档-'+M.dateKey()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
+function exportBackup(){if(dev){toast('请退出测试再导出正式存档',true);return;}dateRefresh();store();const raw=M.makeBackup(state);if(window.FarmBridge&&FarmBridge.exportBackup){FarmBridge.exportBackup(raw);return}const a=E('a');a.href=URL.createObjectURL(new Blob([raw],{type:'application/json'}));a.download='英语牧场存档-'+M.dateKey()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
 window.ranchBackupResult=(ok,msg)=>toast(msg,!ok);
 window.ranchImportBackup=raw=>{
+ if(dev){toast('请退出测试再导入正式存档',true);return;}
  try{const candidate=M.parseBackup(raw,BOOKS);const body=openModal('确认恢复存档');body.append(E('p','sheet-note','存档日期：'+candidate.lastDay+'，米粒 '+candidate.rice+'，金币 '+candidate.gold+'，累计完成 '+candidate.totalWords+' 词。恢复会覆盖当前存档。'),button('确认恢复',()=>{
+   if(dev){toast('测试模式下不能恢复正式备份',true);return;}
    try{localStorage.setItem(KEY+'_before_restore',JSON.stringify(state));const restored=M.init(candidate);localStorage.setItem(KEY,JSON.stringify(restored));state=restored;quizStage='listen';quizKey='';heard=false;reviewKey='';reviewStage='listen';reviewHeard=false;stopAudio();store();if(window.FarmBridge)FarmBridge.configureReminder(state.notification.enabled,state.notification.time);adjustMusic();closeModal();render();toast('存档恢复成功');}catch(e){toast('恢复失败：'+e.message,true)}
  },'primary wide'),button('取消',closeModal,'outline wide'))}catch(e){toast('导入失败：'+e.message,true)}
 };
@@ -247,14 +255,14 @@ function renderMarket(){
  const make=(art,name,price,stock,actions)=>{let el=E('div','market-card');el.append(sprite(art),E('h3','',name),E('div','price',price));if(stock!==null)el.append(E('div','stock',stock));const a=E('div','actions');actions.forEach(b=>a.append(b));el.append(a);box.append(el)};
  if(tab==='expand'){
   for(const [key,v] of Object.entries(M.EXPANSION)){
-   const full=key==='cow'&&state.cows.length>=M.cowCapacity(state);
-   let desc=key==='hen'?'现有 '+state.hens.length+' 只':key==='plot'?'现有 '+state.plots.length+' 块':key==='pond'?'现有 '+state.ponds.length+' 个':key==='barn'?'每次增加2个位置 · 已有 '+state.barns.length+' 个':'牛栏 '+state.cows.length+'/'+M.cowCapacity(state);
-   make(v.art,v.name,'🪙 '+v.cost+' 金币',desc,[button(full?'先扩建牛栏':key==='cow'||key==='hen'?'购买':'扩建',()=>{if(full){toast('请先扩建牛栏',true);return;}act(M.expand,[key])},'primary',full)]);
+   const full=key==='cow'&&state.cows.length>=M.cowCapacity(state)&&!testFlag('free');
+   let desc=key==='hen'?'现有 '+state.hens.length+' 只':key==='plot'?'现有 '+state.plots.length+' 块':key==='pond'?'现有 '+state.ponds.length+' 个':key==='barn'?'地图下方扩建 · 每栏2头 · 已有 '+state.barns.length+' 个':'牛栏 '+state.cows.length+'/'+M.cowCapacity(state);
+   make(v.art,v.name,'🪙 '+v.cost+' 金币',desc,[button(full?'先扩建牛栏':key==='cow'||key==='hen'?'购买':'扩建',()=>{if(full){toast('请先扩建牛栏',true);return;}purchaseExpansion(key)},'primary',full),...(key==='barn'?[button('查看位置',()=>{closeModal();showPage('farm');world.focusArea('barn')},'outline')]:[])]);
   }return;
  }
  if(tab==='decor'){
   for(const [key,d] of Object.entries(M.DECOR)){const owned=!!state.decorOwned[key];
-   make(d.art,d.name,owned?'✓ 永久拥有':'🪙 '+d.cost+' 金币',d.desc,[button(owned?'布置': '兑换',()=>{if(owned){openDecor();return}if(act(M.buyDecor,[key]).ok)openDecor()},owned?'outline':'primary',!owned&&state.gold<d.cost)]);
+   make(d.art,d.name,owned?'✓ 永久拥有':'🪙 '+d.cost+' 金币',d.desc,[button(owned?'布置': '兑换',()=>{if(owned){openDecor();return}if(act(M.buyDecor,[key]).ok)openDecor()},owned?'outline':'primary',!owned&&!canGold(d.cost))]);
   }return;
  }
  for(const [key,v] of Object.entries(M.RES)){
@@ -265,4 +273,66 @@ function renderMarket(){
 function renderBag(){$('bagRice').textContent=state.rice;$('bagGold').textContent=state.gold;let res=$('bagItems'),goods=$('bagGoods');res.replaceChildren();goods.replaceChildren();for(const [k,v] of Object.entries(M.RES)){const item=E('div','bag-item '+(state.items[k]?'':'empty'));item.append(sprite(v.art),E('div','name',v.name),E('b','',state.items[k]));(v.cost?res:goods).append(item);}}
 document.querySelectorAll('.bottom-nav button').forEach(b=>b.onclick=()=>showPage(b.dataset.page));document.querySelectorAll('#marketTabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;renderMarket()});$('farmLearn').onclick=()=>showPage('learn');$('bagMarket').onclick=()=>showPage('market');
 document.addEventListener('visibilitychange',()=>{if(document.hidden){world.setActive(false);stopAudio();adjustMusic();store()}else{dateRefresh();render();updateDayPhase();adjustMusic()}});setInterval(()=>{updateDayPhase();if(dateRefresh())render()},1000);
+function purchaseExpansion(key){
+ const r=act(M.expand,[key]);if(!r.ok)return r;
+ closeModal();
+ if(key==='barn'){showPage('farm');world.focusArea('barn',state.barns[state.barns.length-1].id);}
+ return r;
+}
+function resetQuiz(){quizStage='listen';quizKey='';heard=false;reviewKey='';reviewStage='listen';reviewHeard=false;stopAudio();}
+function startDev(){
+ dateRefresh();store();realState=state;dev=D.create(state);state=dev.state;
+ resetQuiz();render();openDevPanel();toast('开发者测试：正式存档已隔离');
+}
+function endDev(){
+ if(!dev)return;state=realState;realState=null;dev=null;resetQuiz();closeModal();dateRefresh();store();render();adjustMusic();toast('已退出测试，正式存档未被修改');
+}
+function resetDev(fresh=false){
+ if(!dev)return;dev=D.create(fresh?M.newState(M.dateKey()):realState);state=dev.state;resetQuiz();render();adjustMusic();openDevPanel();toast(fresh?'已创建全新测试牧场':'测试数据已恢复为正式存档的副本');
+}
+function authError(code){return code===2?'错误次数过多，请等待60秒再试。':code===3?'无法保存。密码必须为6至12位数字。':'密码不正确。';}
+function pinField(placeholder){
+ const x=E('input','dev-pin');x.type='password';x.inputMode='numeric';x.autocomplete='off';x.maxLength=12;x.placeholder=placeholder;x.setAttribute('aria-label',placeholder);return x;
+}
+function openDevLogin(){
+ if(dev){openDevPanel();return;}
+ const body=openModal('开发者验证'),x=pinField('输入开发者密码'),msg=E('p','dev-error','');
+ body.append(E('p','sheet-note','仅供开发测试，认证后进入独立测试存档。'),x,msg);
+ const enter=()=>{if(!window.FarmBridge||typeof FarmBridge.verifyDeveloperPin!=='function'){msg.textContent='仅安装新版安卓 APK 后可验证。';return;}
+  let result=1;try{result=FarmBridge.verifyDeveloperPin(x.value)}catch(_){msg.textContent='验证失败，请稍后重试。';return;}x.value='';
+  if(result===0)startDev();else msg.textContent=authError(result);
+ };x.addEventListener('keydown',e=>{if(e.key==='Enter')enter()});body.append(button('验证并进入测试',enter,'primary wide'));x.focus();
+}
+function openChangePin(){
+ if(!dev)return;const body=openModal('更改开发者密码'),old=pinField('当前密码'),next=pinField('新密码（6–12位数字）'),again=pinField('确认新密码'),msg=E('p','dev-error','');
+ body.append(E('p','sheet-note','密码仅在本机验证；请自行牢记。'),old,next,again,msg,button('保存新密码',()=>{
+  if(!/^[0-9]{6,12}$/.test(next.value)||next.value!==again.value){msg.textContent='请输入6–12位数字，两次新密码必须相同。';return;}
+  let code=3;try{code=FarmBridge.changeDeveloperPin(old.value,next.value)}catch(_){}
+  old.value=next.value=again.value='';if(code===0){toast('密码已修改');openDevPanel();}else msg.textContent=authError(code);
+ },'primary wide'),button('返回测试面板',openDevPanel,'outline wide'));
+}
+function devAction(fn,message){
+ if(!dev)return;fn();resetQuiz();render();adjustMusic();openDevPanel();if(message)toast(message);
+}
+function openDevPanel(){
+ if(!dev)return;const body=openModal('开发者测试面板');
+ body.append(E('p','dev-warning','测试数据仅存于本次运行内存，不会保存到正式进度；退出或重启应用将自动还原正式存档。'));
+ const switches=E('div','dev-switches');
+ for(const [key,[name,desc]] of Object.entries(D.FLAGS)){
+  const row=E('div','dev-switch-row'),info=E('div');info.append(E('b','',name),E('small','',desc));
+  const toggle=button('',()=>{D.setFlag(dev,key,!dev.flags[key]);render();toggle.classList.toggle('on',dev.flags[key]);toggle.setAttribute('aria-checked',String(dev.flags[key]));},'switch'+(dev.flags[key]?' on':''));
+  toggle.setAttribute('role','switch');toggle.setAttribute('aria-label',name);toggle.setAttribute('aria-checked',String(dev.flags[key]));row.append(info,toggle);switches.append(row);
+ }
+ body.append(switches);
+ const pair=E('div','dev-grid');pair.append(button('全部开启',()=>devAction(()=>Object.keys(D.FLAGS).forEach(k=>D.setFlag(dev,k,true)),'全部测试开关已开启')),button('全部关闭',()=>devAction(()=>Object.keys(D.FLAGS).forEach(k=>D.setFlag(dev,k,false)),'开关已关闭，已发生的测试数据变化仍保留'),'outline'));body.append(pair,E('p','sheet-note','关闭开关只停止之后的加速/免费效果；已生成的测试资源仍保留，恢复副本可完全重置。'));
+ body.append(E('h3','world-list-title','测试资源与解锁'));
+ const quick=E('div','dev-grid');
+ quick.append(button('+1000 米粒',()=>devAction(()=>state.rice+=1000), 'outline'),button('+1000 金币',()=>devAction(()=>state.gold+=1000),'outline'),button('作物全部成熟',()=>devAction(()=>D.cropsReady(state),'作物已成熟'),'outline'),button('动物全部产出',()=>devAction(()=>D.animalReady(state),'动物已产出'),'outline'),button('解锁全部图鉴',()=>devAction(()=>D.unlockCatalog(dev),'图鉴已解锁'),'outline'),button('解锁全部装饰',()=>devAction(()=>D.unlockDecor(dev),'装饰已解锁'),'outline'),button('完成今日10词',()=>devAction(()=>D.learnAll(dev,BOOKS),'今日学习测试已完成'),'outline'),button('模拟答错一词',()=>devAction(()=>{const r=D.wrongOne(dev,BOOKS);toast(r.text);},''),'outline'));
+ body.append(quick,E('h3','world-list-title','模拟时间'),E('p','sheet-note','测试日期：'+state.lastDay+'（不会修改手机日期或正式存档）'));
+ const time=E('div','dev-grid');time.append(button('模拟下一天',()=>devAction(()=>D.nextDay(dev),'已模拟跨日结算'),'outline'),button('恢复真实昼夜',()=>devAction(()=>D.setPhase(dev,'auto')),'outline'),button('强制白天',()=>devAction(()=>D.setPhase(dev,'day')),dev.phase==='day'?'primary':'outline'),button('强制夜晚',()=>devAction(()=>D.setPhase(dev,'night')),dev.phase==='night'?'primary':'outline'));body.append(time);
+ body.append(E('h3','world-list-title','测试存档'),button('恢复正式存档的测试副本',()=>resetDev(false),'outline wide'),button('建立全新测试牧场',()=>resetDev(true),'outline wide'),button('修改开发者密码',openChangePin,'outline wide'),button('退出测试 · 恢复正式存档',endDev,'dev-exit wide'));
+}
+let versionTaps=0,lastVersionTap=0;
+$('versionLabel').onclick=()=>{const now=Date.now();if(now-lastVersionTap>900)versionTaps=0;lastVersionTap=now;if(++versionTaps>=7){versionTaps=0;openDevLogin();}};
+$('devBadge').onclick=openDevPanel;
 hydrate();store();render();updateDayPhase();adjustMusic();

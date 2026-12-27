@@ -65,3 +65,17 @@ body.ranch-night .world-controls button{background:#e9edf6e8;color:#354b70;borde
 .decor-select{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:9px 0}
 .market-tabs button{white-space:nowrap}.farm-shortcut{font-size:10px}
 @media(max-width:350px){.market-tabs button{font-size:10px}.farm-shortcut{gap:2px}.farm-shortcut span{font-size:14px}}
+
+/* 1.2.1: unobtrusive hidden access; visible safety status while testing. */
+.version-label{user-select:none;-webkit-user-select:none;cursor:default;touch-action:manipulation}
+#devBadge{display:block;flex-shrink:0;margin:0 12px 5px;padding:4px 8px;border:1px solid #d0a25b;background:#fff0d1;color:#905314;border-radius:8px;font-size:11px;font-weight:800}
+#devBadge[hidden]{display:none!important}
+.dev-warning{padding:10px 12px;border:1px solid #e4be85;background:#fff0d7;color:#915d22;font-size:12px;line-height:1.55;border-radius:12px;margin:0 0 12px}
+.dev-switches{display:grid;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:13px;overflow:hidden;margin-bottom:10px}
+.dev-switch-row{padding:10px 11px;background:#fffbef;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.dev-switch-row b{display:block;font-size:14px}.dev-switch-row small{display:block;margin-top:3px;font-size:11px;line-height:1.4;color:var(--muted)}
+.dev-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:8px 0}
+.dev-grid button{line-height:1.25;font-size:12px;padding:10px 6px}
+.dev-pin{display:block;width:100%;margin:8px 0;padding:12px;border:1px solid var(--line);border-radius:10px;background:#fff9e8;color:var(--ink);font:inherit}
+.dev-error{min-height:18px;color:#a64f3c;font-size:12px;margin:4px 0}
+.dev-exit{background:#ae704b;border:1px solid #9e6243;color:#fff8ef;font-weight:700;padding:12px 10px;border-radius:12px}

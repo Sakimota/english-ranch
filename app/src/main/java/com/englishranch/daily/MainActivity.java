@@ -66,6 +66,30 @@ public class MainActivity extends Activity {
         CareReminder.schedule(this);
     }
     private class FarmBridge {
+        private android.content.SharedPreferences devPrefs(){
+            return getSharedPreferences("english_ranch_developer_pin", MODE_PRIVATE);
+        }
+        // 0 = verified; 1 = invalid; 2 = timed lockout. Never store the PIN itself.
+        @JavascriptInterface public synchronized int verifyDeveloperPin(String pin) {
+            android.content.SharedPreferences p=devPrefs();
+            long now=System.currentTimeMillis(), until=p.getLong("lockUntil",0);
+            if(now<until)return 2;
+            if(DeveloperPin.matches(pin,p.getString("salt",DeveloperPin.INITIAL_SALT),p.getString("hash",DeveloperPin.INITIAL_HASH))){
+                p.edit().remove("failures").remove("lockUntil").apply();return 0;
+            }
+            int fails=p.getInt("failures",0)+1;
+            if(fails>=5){p.edit().remove("failures").putLong("lockUntil",now+60000).apply();return 2;}
+            p.edit().putInt("failures",fails).apply();return 1;
+        }
+        @JavascriptInterface public synchronized int changeDeveloperPin(String oldPin,String newPin){
+            if(!DeveloperPin.valid(newPin))return 3;
+            int result=verifyDeveloperPin(oldPin);if(result!=0)return result;
+            try{
+                String salt=DeveloperPin.newSalt();
+                return devPrefs().edit().putString("salt",salt).putString("hash",DeveloperPin.derive(newPin,salt)).commit()?0:3;
+            }catch(Exception e){return 3;}
+        }
+
         @JavascriptInterface public void exportBackup(String json) {
             if(json==null || json.getBytes(StandardCharsets.UTF_8).length>MAX_BACKUP){ reportBackup(false,"存档过大，无法导出");return; }
             runOnUiThread(()->{
