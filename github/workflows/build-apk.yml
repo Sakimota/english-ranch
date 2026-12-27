@@ -1,0 +1,78 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check retained English voice assets
+        run: node tools/check-voice-assets.js
+
+      - name: Run game model regression tests
+        run: node tools/test-game.js && node tools/test-v12.js
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Prepare permanent private signing key
+        shell: bash
+        env:
+          RANCH_KEYSTORE_BASE64: ${{ secrets.RANCH_KEYSTORE_BASE64 }}
+          RANCH_STORE_PASSWORD: ${{ secrets.RANCH_STORE_PASSWORD }}
+          RANCH_KEY_ALIAS: ${{ secrets.RANCH_KEY_ALIAS }}
+          RANCH_KEY_PASSWORD: ${{ secrets.RANCH_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$RANCH_KEYSTORE_BASE64" || -z "$RANCH_STORE_PASSWORD" ]]; then
+            echo "::error::Missing RANCH_KEYSTORE_BASE64 or RANCH_STORE_PASSWORD. Follow README-APK.txt to configure the permanent key. No temporary APK will be built."
+            exit 1
+          fi
+          umask 077
+          printf '%s' "$RANCH_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/english-ranch.jks"
+          keytool -list -keystore "$RUNNER_TEMP/english-ranch.jks" -storepass:env RANCH_STORE_PASSWORD -alias "${RANCH_KEY_ALIAS:-englishranch}" >/dev/null
+
+      - name: Build APK with permanent signing key
+        env:
+          RANCH_KEYSTORE_PATH: ${{ runner.temp }}/english-ranch.jks
+          RANCH_STORE_PASSWORD: ${{ secrets.RANCH_STORE_PASSWORD }}
+          RANCH_KEY_ALIAS: ${{ secrets.RANCH_KEY_ALIAS }}
+          RANCH_KEY_PASSWORD: ${{ secrets.RANCH_KEY_PASSWORD }}
+        run: gradle assembleDebug
+
+      - name: Verify APK signing certificate
+        shell: bash
+        run: |
+          set -euo pipefail
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n1)"
+          "$APKSIGNER" verify --print-certs app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: english-ranch-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Remove temporary key copy
+        if: always()
+        run: rm -f "$RUNNER_TEMP/english-ranch.jks"

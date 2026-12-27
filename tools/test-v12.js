@@ -1,0 +1,31 @@
+const A=require('node:assert/strict'),M=require('../app/src/main/assets/game.js');
+const fs=require('node:fs'),vm=require('node:vm');
+const B=vm.runInNewContext(fs.readFileSync(__dirname+'/../app/src/main/assets/words.js','utf8')+'\nBOOKS');
+const day=n=>'2026-12-'+String(n).padStart(2,'0');
+const s=M.newState(day(1));s.rice=100;s.gold=150;
+const success=r=>A.equal(r.ok,true,r.text),fail=r=>A.equal(r.ok,false,r.text);
+success(M.buy(s,'cornSeed'));success(M.buy(s,'appleSeed'));success(M.buy(s,'water',10));success(M.buy(s,'tomatoSeed'));
+success(M.plant(s,1,'corn'));success(M.plant(s,2,'apple'));A.equal(s.catalog.corn,true);A.equal(s.catalog.apple,true);
+fail(M.harvest(s,1));success(M.water(s,1));fail(M.water(s,1));success(M.water(s,2));
+M.advance(s,day(2));A.equal(M.cropReady(s.plots[0]),true);success(M.harvest(s,1));fail(M.harvest(s,1));A.equal(s.items.corn,2);
+A.equal(M.cropReady(s.plots[1]),false);success(M.plant(s,1,'tomato'));success(M.water(s,1));success(M.water(s,2));
+M.advance(s,day(3));A.equal(s.plots[1].growth,2);success(M.water(s,1)); // apple misses day 3
+M.advance(s,day(4));success(M.harvest(s,1));A.equal(s.items.tomato,3);A.equal(s.plots[1].growth,2);success(M.water(s,2));
+M.advance(s,day(5));success(M.harvest(s,2));A.equal(s.items.apple,5);const gold=s.gold;success(M.sell(s,'apple',5));success(M.sell(s,'corn',2));A.equal(s.gold,gold+7);A.equal(s.catalog.apple,true);
+fail(M.expand(s,'cow'));const before=s.gold;success(M.expand(s,'barn'));A.equal(M.cowCapacity(s),2);success(M.expand(s,'cow'));success(M.expand(s,'cow'));fail(M.expand(s,'cow'));A.equal(s.gold,before-65);A.equal(s.catalog.cow,true);A.equal(M.todo(s).cow,2);
+const id=s.cows[0].id;
+success(M.buy(s,'cowFeed',2));success(M.feedCow(s,id));fail(M.feedCow(s,id));fail(M.collectMilk(s,id));M.advance(s,day(6));A.equal(s.cows[0].growth,1);A.equal(s.cows[0].milk,0);
+M.advance(s,day(7));A.equal(s.cows[0].growth,1);success(M.feedCow(s,id));M.advance(s,day(8));A.equal(s.cows[0].growth,0);A.equal(s.cows[0].milk,1);
+success(M.collectMilk(s,id));fail(M.collectMilk(s,id));const cash=s.gold;success(M.sell(s,'milk'));A.equal(s.gold,cash+4);
+const dGold=s.gold;success(M.buyDecor(s,'flowers'));success(M.buyDecor(s,'lantern'));A.equal(s.gold,dGold-13);A.deepEqual(s.decorSlots,['flowers','lantern',null,null,null,null]);
+fail(M.buyDecor(s,'flowers'));fail(M.placeDecor(s,'windmill',0));fail(M.placeDecor(s,'flowers',6));const dCash=s.gold;
+success(M.placeDecor(s,'flowers',1));A.deepEqual(s.decorSlots,['lantern','flowers',null,null,null,null]);success(M.placeDecor(s,null,1));A.equal(s.decorOwned.flowers,true);success(M.placeDecor(s,'flowers',4));A.equal(s.gold,dCash);
+A.deepEqual(M.init(M.parseBackup(M.makeBackup(s),B),day(8)),s);
+for(const mutate of [v=>v.decorSlots[0]='windmill',v=>v.decorSlots[1]='flowers',v=>v.cows[0].growth=2,v=>v.barns=[]]){const bad=JSON.parse(JSON.stringify(s));mutate(bad);A.throws(()=>M.parseBackup(JSON.stringify(bad),B));}
+const old=M.newState(day(1));old.rice=55;old.gold=42;old.items.cornSeed=1;old.items.egg=7;old.plots[0]={id:1,crop:'corn',growth:1,watered:day(1)};
+for(const key of ['rulesVersion','barns','cows','catalog','decorOwned','decorSlots'])delete old[key];
+for(const key of ['apple','appleSeed','milk','cowFeed'])delete old.items[key];
+const migrated=M.init(M.parseBackup(JSON.stringify(old),B),day(2));A.equal(migrated.rice,55);A.equal(migrated.gold,42);A.equal(migrated.items.egg,7);A.equal(migrated.catalog.corn,true);A.equal(migrated.plots[0].legacyCorn,true);A.equal(M.cropReady(migrated.plots[0]),true);
+success(M.harvest(migrated,1));A.equal(migrated.items.corn,3);success(M.plant(migrated,1,'corn'));A.equal(M.cropTarget(migrated.plots[0]),1);A.equal(M.cropYield(migrated.plots[0]),2);
+const poor=M.newState(day(1));fail(M.expand(poor,'barn'));fail(M.buyDecor(poor,'flowers'));
+console.log('PASS: 1.2 crop timing and harvest, missed care, cattle capacity/feed/milk, permanent decorations, encyclopedia, 1.1 migration and backup validation');
