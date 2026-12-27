@@ -7,6 +7,7 @@
 <main>
 <section id="farmPage" class="page active" aria-label="牧场">
  <div class="farm-hud"><div class="farm-day"><b>我的牧场</b><span id="farmStats"></span><span id="dayPhase" class="day-phase"></span></div><button id="careBtn" class="world-care"><span aria-hidden="true">✿</span><span id="careSummary">今日照料</span><b id="careCount"></b></button></div>
+ <div id="placementBar" hidden><span id="placementLabel"></span><button id="cancelPlacement" type="button">取消</button></div>
  <div class="world-stage">
   <canvas id="farmCanvas" tabindex="0" aria-label="可互动像素牧场地图，点击农田、母鸡、鸡舍、鱼塘、奶牛、牛栏、花园装饰或扩建标牌；也可使用照料清单进行操作。">请使用照料清单操作牧场。</canvas>
   <div class="world-controls"><button id="zoomIn" aria-label="放大地图">＋</button><button id="zoomOut" aria-label="缩小地图">−</button><button id="mapOverview" aria-label="查看牧场全景">⌂</button></div>
@@ -32,7 +33,7 @@
  <div class="section-heading"><h2>育成资源</h2></div><div id="bagItems" class="bag-grid"></div>
  <div class="section-heading"><h2>农产品</h2></div><div id="bagGoods" class="bag-grid"></div>
  <button class="primary wide" id="bagMarket">前往市场</button>
- <div class="section-heading"><h2>游戏设置</h2><span id="versionLabel" class="subtle version-label">1.2.1</span></div>
+ <div class="section-heading"><h2>游戏设置</h2><span id="versionLabel" class="subtle version-label">1.2.2</span></div>
  <div class="settings-card"><button id="musicSettings" class="outline wide">♫ 背景音乐设置</button><button id="dataSettings" class="outline wide">💾 备份与恢复</button><button id="reminderSettings" class="outline wide">🔔 照料提醒</button></div>
 </section>
 </main>

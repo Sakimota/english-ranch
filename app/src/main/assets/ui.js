@@ -1,28 +1,31 @@
 'use strict';
 const M=Ranch,D=RanchDev, KEY='english_ranch_v1', $=id=>document.getElementById(id);
-let stored;try{stored=JSON.parse(localStorage.getItem(KEY)||'null')}catch(_){}
+let stored;try{
+ const raw=localStorage.getItem(KEY);stored=JSON.parse(raw||'null');
+ if(raw&&stored?.schema===1&&stored.rulesVersion!==3&&!localStorage.getItem(KEY+'_before_v122'))localStorage.setItem(KEY+'_before_v122',raw);
+}catch(_){}
 let state=M.init(stored),guideTab='crop',learnMode='daily',reviewKey='',reviewStage='listen',reviewHeard=false,page='farm',tab='buy',quizStage='listen',quizKey='',heard=false,wordAudio=null,toastTimer=null,anim=null;
-let dev=null,realState=null;
+let dev=null,realState=null,placingDecor=null;
 const testFlag=k=>!!dev?.flags[k];
 const canGold=n=>testFlag('free')||state.gold>=n;
 const nightNow=()=>D.isNight(dev);
 const E=(t,c,txt)=>{const el=document.createElement(t);if(c)el.className=c;if(txt!==undefined)el.textContent=txt;return el};
 const pos=i=>((i%4)*100/3)+'% '+(Math.floor(i/4)*100/3)+'%';
-function sprite(i,cls=''){const el=E('div','art '+cls);if(typeof i==='string'){el.style.backgroundImage='url(icons12/'+i+'.png)';el.style.backgroundSize='contain';el.style.backgroundPosition='center';el.classList.add('pixel-art')}else el.style.backgroundPosition=pos(i);el.setAttribute('aria-hidden','true');return el;}
+function sprite(i,cls=''){const el=E('div','art '+cls);if(['cow','appleRipe','milk','barn'].includes(i)){el.style.backgroundImage='url(illustrations/'+i+'.jpg)';el.style.backgroundSize='contain';el.style.backgroundPosition='center';el.classList.add('hand-art')}else if(typeof i==='string'){el.style.backgroundImage='url(icons12/'+i+'.png)';el.style.backgroundSize='contain';el.style.backgroundPosition='center';el.classList.add('pixel-art')}else el.style.backgroundPosition=pos(i);el.setAttribute('aria-hidden','true');return el;}
 function hydrate(){document.querySelectorAll('[data-art]').forEach(el=>el.style.backgroundPosition=pos(Number(el.dataset.art)));}
 function store(){
  if(dev)return; // Test state is memory-only. Never touch real saves or native care reminders.
  localStorage.setItem(KEY,JSON.stringify(state));
- if(window.FarmBridge){const t=M.todo(state);try{FarmBridge.syncCare(state.lastDay,t.water+t.chicken+t.fish+t.cow,t.harvest,state.hens.length+state.cows.length+state.plots.filter(p=>p.crop&&!M.cropReady(p)).length+state.ponds.filter(p=>p.stocked&&p.growth<3).length);}catch(_){}}
+ if(window.FarmBridge){const t=M.todo(state);try{FarmBridge.syncCare(state.lastDay,t.water+t.chicken+t.fish+t.cow,t.harvest,state.hens.length+state.cows.length+state.plots.filter(p=>p.crop&&!M.cropReady(p)).length+M.fishList(state).filter(f=>f.growth<3).length);}catch(_){}}
 }
 function dateRefresh(){if(dev)return false;if(M.advance(state,M.dateKey())){quizStage='listen';quizKey='';heard=false;stopAudio();store();return true;}return false;}
 function toast(text,bad=false){const el=$('toast');el.textContent=text;el.classList.toggle('error',bad);el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2200);}
 function walletBounce(kind){let el=document.querySelector(kind==='gold'?'.wallet.gold':'.wallet.rice');el.classList.remove('bounce');void el.offsetWidth;el.classList.add('bounce')}
 function act(fn,args,actionId=null){dateRefresh();const r=dev?D.act(dev,fn,args):fn(state,...args);if(r.ok){anim=actionId;store();render();if(actionId!=null)world.flash(actionId,r.kind);if(r.kind==='gold'||r.kind==='rice')walletBounce(r.kind);toast(r.text);}else toast(r.text,true);return r;}
-function showPage(id,marketTab){if(!['farm','learn','market','bag'].includes(id))return;dateRefresh();if(id!=='learn')stopAudio();page=id;if(marketTab)tab=marketTab;
+function showPage(id,marketTab){if(!['farm','learn','market','bag'].includes(id))return;dateRefresh();if(id!=='learn')stopAudio();if(id!=='farm'&&placingDecor){placingDecor=null;world.setPlacement(null);}page=id;if(marketTab)tab=marketTab;
  document.querySelectorAll('.page').forEach(el=>el.classList.toggle('active',el.id===id+'Page'));document.querySelectorAll('.bottom-nav button').forEach(b=>{b.classList.toggle('active',b.dataset.page===id);b.setAttribute('aria-current',b.dataset.page===id?'page':'false')});render();window.scrollTo(0,0);
 }
-function render(){dateRefresh();$('devBadge').hidden=!dev;document.body.classList.toggle('farm-mode',page==='farm');world.setActive(page==='farm'&&!document.hidden);$('dayLabel').textContent=state.lastDay.replace(/-/g,' · ');$('rice').textContent=state.rice;$('gold').textContent=state.gold;
+function render(){dateRefresh();$('devBadge').hidden=!dev;$('placementBar').hidden=!placingDecor||page!=='farm';if(placingDecor)$('placementLabel').textContent='选择'+M.DECOR[placingDecor].name+'的绿色位置';document.body.classList.toggle('farm-mode',page==='farm');world.setActive(page==='farm'&&!document.hidden);$('dayLabel').textContent=state.lastDay.replace(/-/g,' · ');$('rice').textContent=state.rice;$('gold').textContent=state.gold;
  const t=M.todo(state);$('careDot').hidden=!(t.water+t.chicken+t.fish+t.cow+t.harvest);
  if(page==='farm')renderFarm();else if(page==='learn')renderQuiz();else if(page==='market')renderMarket();else renderBag();
 }
@@ -31,7 +34,7 @@ const world=RanchWorld.mount($('farmCanvas'),openFarmObject,nightNow);
 function renderFarm(){
  updateDayPhase();
  const t=M.todo(state),n=t.water+t.chicken+t.fish+t.cow+t.harvest;
- $('farmStats').textContent=state.plots.length+' 块田 · '+state.hens.length+' 只鸡'+(state.ponds.length?' · '+state.ponds.length+' 个塘':'')+(state.cows.length?' · '+state.cows.length+' 头牛':'');
+ $('farmStats').textContent=state.plots.length+'田 · 鸡 '+state.hens.length+'/5'+(state.ponds.length?' · 鱼 '+M.fishList(state).length+'/5':'')+(state.barns.length?' · 牛 '+state.cows.length+'/3':'');
  $('careCount').textContent=n?String(n):'✓';$('careSummary').textContent=n?'今日照料':'照料完成';$('careBtn').classList.toggle('all-done',!n);
  $('farmLearnCount').textContent=state.daily.done.length+'/10';
  world.setState(state);
@@ -50,17 +53,22 @@ function detail(body,art,status,desc,progress){
  if(progress!=null){const track=E('div','track');const fill=E('i');fill.style.width=progress+'%';track.append(fill);body.append(track);}
 }
 function openFarmObject(hit){
+ if(placingDecor){if(hit.type!=='decorSpot'||hit.occupied){toast('请选择绿标空位，不能放入农田、鱼塘或道路中央',true);return;}
+  const key=placingDecor;if(state.decorPositions[key]===hit.id){cancelPlacement();toast('已在这个位置');return;}
+  const r=act(M.placeDecor,[key,hit.id]);if(r.ok){cancelPlacement();world.focusArea('decor',hit.id);}return;
+ }
  dateRefresh();render();
  const id=hit.id;
  if(hit.type==='house'){closeModal();showPage('learn');return}
  if(hit.type==='expandPlot'||hit.type==='expandPond'||hit.type==='expandBarn'){
   const key=hit.type==='expandPlot'?'plot':hit.type==='expandPond'?'pond':'barn',e=M.EXPANSION[key],body=openModal(e.name);
-  detail(body,e.art,e.cost+' 金币',key==='barn'?'牛栏位于牧场下方，扩建后沿中央小路继续往下即可到达。每栏可养2头奶牛。':'扩建后，新设施会自动出现在你的牧场地图中。');
+  detail(body,e.art,e.cost+' 金币',key==='barn'?'牛栏位于牧场下方，扩建后沿中央小路继续往下即可到达。牛栏最多建1个，可养3头奶牛。':'扩建后，新设施会自动出现在你的牧场地图中。');
   body.append(E('p','sheet-note','目前拥有 '+state.gold+' 金币'));
   body.append(button(canGold(e.cost)?'确认扩建':'金币不足',()=>purchaseExpansion(key),'primary wide',!canGold(e.cost)));marketLink(body,'expand','查看所有扩建项目');return;
  }
  if(hit.type==='coop'){openCoop();return}
- if(hit.type==='decor'){openDecorSlot(hit.index);return}
+ if(hit.type==='decor'){openDecorItem(hit.key);return}
+ if(hit.type==='fish'){openFish(id);return}
  if(hit.type==='barn'){openBarn(id);return}
  if(hit.type==='cow'){openCow(id);return}
  if(hit.type==='plot'){
@@ -79,19 +87,36 @@ function openFarmObject(hit){
   farmAction(body,fed?'✓ 已喂食':'喂食 ×1',M.feedHen,id,fed?null:'chickenFeed',fed);
   return;
  }
- if(hit.type==='pond'){
-  const p=state.ponds.find(p=>p.id===id);if(!p)return;let fed=p.fed===state.lastDay,ready=p.stocked&&p.growth>=3;const body=openModal('鱼塘 '+(state.ponds.indexOf(p)+1));
-  detail(body,!p.stocked?9:ready?11:10,!p.stocked?'空鱼塘':ready?'鱼儿长大啦':'成长第 '+(p.growth+1)+' 天',!p.stocked?'放入鱼苗，开始养鱼。':ready?'可以收获一条成鱼。':fed?'今天已经喂食，明天继续成长。':'今天需要喂一袋鱼饲料。',p.stocked?(p.growth+1)/4*100:null);
-  if(!p.stocked)farmAction(body,'放入鱼苗',M.stock,id,'fry');else if(ready)farmAction(body,'收获成鱼',M.catchFish,id);else farmAction(body,fed?'✓ 已喂食':'喂鱼 ×1',M.feedFish,id,fed?null:'fishFeed',fed);
- }
+ if(hit.type==='pond'){openPond(id);return;}
+}
+function openPond(id){
+ const p=state.ponds.find(x=>x.id===id);if(!p)return;const body=openModal('鱼塘 · '+p.fish.length+'/5 条');
+ const ready=p.fish.filter(f=>f.growth>=3).length,need=p.fish.filter(f=>f.growth<3&&f.fed!==state.lastDay).length;
+ detail(body,9,'鱼塘容量 '+p.fish.length+'/5','每条鱼独立成长。当天每条未成熟鱼需1袋饲料；成熟后可收获。');
+ const repeat=(fn,label,disabled)=>body.append(button(label,()=>{const r=act(fn,[id],id);if(r.ok)openPond(id)},'primary wide',disabled));
+ repeat(M.stock,p.fish.length>=5?'鱼塘已满':'放入鱼苗 ×1',p.fish.length>=5||!state.items.fry);
+ if(need)repeat(M.feedPond,'全部喂食 · '+need+' 袋',state.items.fishFeed<need);
+ if(ready)repeat(M.catchPond,'全部收获 · '+ready+' 条',false);
+ if(!state.items.fry&&p.fish.length<5)marketLink(body,'buy','兑换鱼苗');
+ if(need&&state.items.fishFeed<need)marketLink(body,'buy','兑换鱼饲料');
+ p.fish.forEach((f,i)=>worldListRow(body,'鱼 '+(i+1),f.growth>=3?'成熟 · 可以收获':'第 '+(f.growth+1)+'/4天 · '+(f.fed===state.lastDay?'已喂食':'待喂食'),{type:'fish',id:f.id}));
+}
+function openFish(id){
+ const f=M.fishList(state).find(x=>x.id===id);if(!f)return;
+ const pond=state.ponds.find(x=>x.fish.includes(f)),ready=f.growth>=3,fed=f.fed===state.lastDay,body=openModal('鱼 '+(pond.fish.indexOf(f)+1)+' · Fish');
+ detail(body,ready?11:10,ready?'成熟啦！':'成长第 '+(f.growth+1)+'/4 天',ready?'收获1条成鱼，售价6金币。':fed?'今天已经喂食，明天继续成长。':'今天需喂食1袋鱼饲料。',(f.growth+1)/4*100);
+ const rbtn=(fn,label,disabled)=>body.append(button(label,()=>{if(act(fn,[id],pond.id).ok)openPond(pond.id)},'primary wide',disabled));
+ if(ready)rbtn(M.catchFish,'收获成鱼',false);else rbtn(M.feedFish,fed?'✓ 已喂食':'喂食 ×1 袋',fed||!state.items.fishFeed);
+ if(!ready&&!fed&&!state.items.fishFeed)marketLink(body,'buy','兑换鱼饲料');
+ body.append(button('返回鱼塘',()=>openPond(pond.id),'outline wide'));
 }
 function worldListRow(body,title,note,hit){
  const row=E('button','world-list-row');row.type='button';const desc=E('div');desc.append(E('b','',title),E('small','',note));row.append(desc,E('span','','›'));row.onclick=()=>openFarmObject(hit);body.append(row);
 }
 function openCoop(){
- const body=openModal('小鸡舍 · '+state.hens.length+' 只母鸡');
+ const body=openModal('小鸡舍 · '+state.hens.length+'/5 只母鸡');
  state.hens.forEach((h,i)=>worldListRow(body,'母鸡 '+(i+1),(h.fed===state.lastDay?'已喂食':'待喂食')+(h.eggs?' · '+h.eggs+' 颗蛋可收':''),{type:'hen',id:h.id}));
- marketLink(body,'expand','购买更多母鸡');
+ if(state.hens.length<5)marketLink(body,'expand','购买更多母鸡');else body.append(E('p','sheet-note','鸡栏容量已满（5只）。'));
 }
 function openCow(id){
  const c=state.cows.find(x=>x.id===id);if(!c)return;
@@ -101,17 +126,17 @@ function openCow(id){
  farmAction(body,fed?'✓ 已喂食':'喂食 ×1 袋',M.feedCow,id,fed?null:'cowFeed',fed);
 }
 function openBarn(id){
- const index=state.barns.findIndex(x=>x.id===id);if(index<0)return;const cows=state.cows.slice(index*2,index*2+2),body=openModal('牛栏 '+(index+1)+' · '+cows.length+'/2');
- detail(body,'barn','每个牛栏可养2头奶牛','奶牛每日需1袋牛饲料，牛奶售价4金币/瓶。');
+ const index=state.barns.findIndex(x=>x.id===id);if(index<0)return;const cows=state.cows,body=openModal('牛栏 · '+cows.length+'/3');
+ detail(body,'barn','一个牛栏可养3头奶牛','奶牛每日需1袋牛饲料，牛奶售价4金币/瓶。');
  cows.forEach(c=>worldListRow(body,'奶牛 '+(state.cows.indexOf(c)+1),(c.fed===state.lastDay?'已喂食':'待喂食')+(c.milk?' · 可收奶 '+c.milk+' 瓶':''),{type:'cow',id:c.id}));
- if(cows.length<2&&state.cows.length<M.cowCapacity(state))body.append(button('购买奶牛 · 20 金币',()=>{if(act(M.expand,['cow']).ok)openBarn(id)},'primary wide',!canGold(20)));
+ if(cows.length<3&&state.cows.length<M.cowCapacity(state))body.append(button('购买奶牛 · 20 金币',()=>{if(act(M.expand,['cow']).ok)openBarn(id)},'primary wide',!canGold(20)));
  marketLink(body,'expand','前往扩建市场');
 }
 function guideText(key){
  if(M.crops[key]){const c=M.crops[key];return c.days+' 天成熟 · 每次收获 '+c.yield+' 个 · 1 金币/个；种子 '+M.RES[c.seed].cost+' 米粒，生长期间每日浇水。'}
- if(key==='hen')return '购买10金币；每日1袋鸡饲料（2米粒），次日结算1枚蛋，鸡蛋1金币/枚。';
- if(key==='fish')return '鱼塘20金币；鱼苗3米粒，饲料2米粒/袋，4天成熟，收获1条鱼，售价6金币。';
- return '牛栏25金币（2头容量）；奶牛20金币，每日1袋牛饲料（3米粒），累计2个喂养日后次日结算1瓶牛奶，售价4金币。';
+ if(key==='hen')return '鸡栏上限5只；购买10金币；每日1袋鸡饲料（2米粒），次日结算1枚蛋，鸡蛋1金币/枚。';
+ if(key==='fish')return '鱼塘20金币，仅1个，最多5条鱼；鱼苗3米粒，饲料2米粒/袋，4天成熟，收获1条鱼，售价6金币。';
+ return '牛栏25金币（仅1个，3头容量）；奶牛20金币，每日1袋牛饲料（3米粒），累计2个喂养日后次日结算1瓶牛奶，售价4金币。';
 }
 function openGuide(kind=guideTab){
  guideTab=kind;const body=openModal('牧场图鉴');
@@ -123,30 +148,38 @@ function openGuide(kind=guideTab){
  for(const [key,v] of Object.entries(M.CATALOG)){if(v.type!==kind)continue;const known=!!state.catalog[key],card=E('div','guide-card'+(known?'':' guide-locked'));const header=E('div','guide-header');const art=sprite(v.art);if(!known)art.classList.add('locked-art');const content=E('div');content.append(E('h3','',v.name),E('small','guide-en',v.en),E('span','guide-status',known?'✓ 已发现':'待发现'));header.append(art,content);card.append(header,E('p','',guideText(key)));grid.append(card);}
  body.append(grid,E('p','sheet-note','1.1 旧存档未记录历史发现，已有作物、动物和库存可直接解锁；曾经拥有但已清空的项目，在重新体验后解锁。'));
 }
+function cancelPlacement(){placingDecor=null;world.setPlacement(null);render();}
+function beginPlacement(key){
+ if(!M.DECOR[key]||!state.decorOwned[key])return;closeModal();showPage('farm');placingDecor=key;world.setPlacement(key);render();toast('点按绿色加号摆放，其他区域不可放置');
+}
 function openDecor(){
- const body=openModal('牧场装饰');const count=Object.values(state.decorOwned).filter(Boolean).length;
- body.append(E('p','sheet-note','已拥有 '+count+' / '+Object.keys(M.DECOR).length+' 种 · 永久解锁，移动、收起和再次摆放不消耗金币。'));
- const grid=E('div','decor-slots');
- state.decorSlots.forEach((key,i)=>{const d=key?M.DECOR[key]:null;const b=E('button','decor-slot'+(d?' filled':''));b.type='button';b.append(d?sprite(d.art):E('span','decor-plus','＋'),E('b','',d?d.name:'空位 '+(i+1)));b.onclick=()=>openDecorSlot(i);grid.append(b);});body.append(grid);
- if(count)body.append(button('查看牧场花园',()=>{closeModal();showPage('farm');world.focusArea('garden')},'primary wide'));
- marketLink(body,'decor','前往装饰商店');
-}
-function openDecorSlot(index){
- if(index<0||index>=state.decorSlots.length)return;const current=state.decorSlots[index],body=openModal('装饰位置 '+(index+1));
- body.append(E('p','sheet-note',current?'当前摆放：'+M.DECOR[current].name+'。可换成其他已拥有的装饰。':'挑选已经永久拥有的装饰。'));
- if(current)body.append(button('收起当前装饰',()=>{if(act(M.placeDecor,[null,index]).ok)openDecor()},'outline wide'));
+ if(placingDecor)cancelPlacement();const body=openModal('牧场装饰'),count=Object.values(state.decorOwned).filter(Boolean).length;
+ body.append(E('p','sheet-note','已拥有 '+count+' / '+Object.keys(M.DECOR).length+' 种 · 不再扩建独立装饰花园。小物件可选择安全草地，路灯位于道路两侧，拱门替换入口。'));
  const grid=E('div','decor-select');
- for(const [key,d] of Object.entries(M.DECOR)){if(!state.decorOwned[key])continue;const at=state.decorSlots.indexOf(key),card=E('div','market-card');card.append(sprite(d.art),E('h3','',d.name),E('div','stock',at<0?'已收起':'位置 '+(at+1)),button(key===current?'已摆放':'摆放到这里',()=>{if(act(M.placeDecor,[key,index]).ok)openDecor()},'primary wide',key===current));grid.append(card)}
- if(grid.children.length)body.append(grid);else body.append(E('p','sheet-note','还没有装饰，先去市场兑换吧。'));
- body.append(button('返回装饰布置',openDecor,'outline wide'));marketLink(body,'decor','前往装饰商店');
+ for(const [key,d] of Object.entries(M.DECOR)){
+  const owned=!!state.decorOwned[key],at=M.decorSpots(state).find(x=>x.id===state.decorPositions[key]),card=E('div','market-card');
+  card.append(sprite(d.art),E('h3','',d.name),E('div','stock',owned?(at?'已摆放：'+at.name:'已收起'):'尚未购买'),button(owned?'布置 / 移动':'去购买',()=>owned?openDecorItem(key):(closeModal(),showPage('market','decor')),'primary wide'));grid.append(card);
+ }
+ body.append(grid);marketLink(body,'decor','前往装饰商店');
 }
+function openDecorItem(key){
+ const d=M.DECOR[key];if(!d||!state.decorOwned[key])return;const current=state.decorPositions[key],body=openModal(d.name+' · 布置');
+ detail(body,d.art,current?'已摆放':'已收起',d.desc);
+ body.append(button('在牧场地图选择位置',()=>beginPlacement(key),'primary wide'));
+ const list=M.validDecorSpots(state,key);
+ for(const p of list){const occupied=Object.entries(state.decorPositions).some(([k,v])=>k!==key&&v===p.id);
+  const b=button(p.name+(p.id===current?'（当前）':occupied?'（已占用）':''),()=>{if(act(M.placeDecor,[key,p.id]).ok)openDecorItem(key)},'outline wide',p.id===current||occupied);body.append(b);}
+ if(current)body.append(button('收起装饰',()=>{if(act(M.placeDecor,[key,null]).ok)openDecor()},'outline wide'));
+ body.append(button('返回装饰布置',openDecor,'outline wide'));
+}
+$('cancelPlacement').onclick=cancelPlacement;
 function openCare(){
  dateRefresh();render();const body=openModal('牧场照料清单');
  const groups=[
  ['农田',state.plots.map((p,i)=>['农田 '+(i+1)+(p.crop?' · '+M.crops[p.crop].label:''),!p.crop?'待播种':M.cropReady(p)?'可收获':p.watered===state.lastDay?'已浇水':'待浇水',{type:'plot',id:p.id}])],
  ['母鸡',state.hens.map((h,i)=>['母鸡 '+(i+1),(h.fed===state.lastDay?'已喂食':'待喂食')+(h.eggs?' · 可收蛋 '+h.eggs:''),{type:'hen',id:h.id}])],
  ['奶牛',state.cows.map((c,i)=>['奶牛 '+(i+1),(c.fed===state.lastDay?'已喂食':'待喂食')+(c.milk?' · 可收奶 '+c.milk+' 瓶':''),{type:'cow',id:c.id}])],
- ['鱼塘',state.ponds.map((p,i)=>['鱼塘 '+(i+1),!p.stocked?'等待鱼苗':p.growth>=3?'可收获':p.fed===state.lastDay?'已喂食':'待喂食',{type:'pond',id:p.id}])]
+ ['鱼塘',state.ponds.map(p=>['鱼塘 · '+p.fish.length+'/5 条',p.fish.length?p.fish.filter(f=>f.growth>=3).length+' 条可收获 · '+p.fish.filter(f=>f.growth<3&&f.fed!==state.lastDay).length+' 条待喂食':'等待鱼苗',{type:'pond',id:p.id}])]
  ];
  for(const [title,rows] of groups){if(!rows.length)continue;body.append(E('h3','world-list-title',title));for(const row of rows)worldListRow(body,...row);}
  body.append(button('提醒设置',openReminder,'outline wide'));
@@ -255,9 +288,9 @@ function renderMarket(){
  const make=(art,name,price,stock,actions)=>{let el=E('div','market-card');el.append(sprite(art),E('h3','',name),E('div','price',price));if(stock!==null)el.append(E('div','stock',stock));const a=E('div','actions');actions.forEach(b=>a.append(b));el.append(a);box.append(el)};
  if(tab==='expand'){
   for(const [key,v] of Object.entries(M.EXPANSION)){
-   const full=key==='cow'&&state.cows.length>=M.cowCapacity(state)&&!testFlag('free');
-   let desc=key==='hen'?'现有 '+state.hens.length+' 只':key==='plot'?'现有 '+state.plots.length+' 块':key==='pond'?'现有 '+state.ponds.length+' 个':key==='barn'?'地图下方扩建 · 每栏2头 · 已有 '+state.barns.length+' 个':'牛栏 '+state.cows.length+'/'+M.cowCapacity(state);
-   make(v.art,v.name,'🪙 '+v.cost+' 金币',desc,[button(full?'先扩建牛栏':key==='cow'||key==='hen'?'购买':'扩建',()=>{if(full){toast('请先扩建牛栏',true);return;}purchaseExpansion(key)},'primary',full),...(key==='barn'?[button('查看位置',()=>{closeModal();showPage('farm');world.focusArea('barn')},'outline')]:[])]);
+   const reason=(key==='cow'&&!state.barns.length&&testFlag('free'))?null:M.capacityReason(state,key),full=!!reason;
+   const desc=key==='hen'?'鸡栏 '+state.hens.length+'/5 只':key==='plot'?'现有 '+state.plots.length+' 块':key==='pond'?'仅1个 · '+state.ponds.length+'/1 · 可养5条鱼':key==='barn'?'仅1个 · '+state.barns.length+'/1 · 可养3头':'牛栏 '+state.cows.length+'/3 头';
+   make(v.art,v.name,'🪙 '+v.cost+' 金币',desc,[button(full?(key==='cow'&&!state.barns.length?'先建牛栏':'已达上限'):key==='cow'||key==='hen'?'购买':'扩建',()=>purchaseExpansion(key),'primary',full),...(key==='barn'?[button('查看位置',()=>{closeModal();showPage('farm');world.focusArea('barn')},'outline')]:[])]);
   }return;
  }
  if(tab==='decor'){
@@ -281,14 +314,14 @@ function purchaseExpansion(key){
 }
 function resetQuiz(){quizStage='listen';quizKey='';heard=false;reviewKey='';reviewStage='listen';reviewHeard=false;stopAudio();}
 function startDev(){
- dateRefresh();store();realState=state;dev=D.create(state);state=dev.state;
+ if(placingDecor)cancelPlacement();dateRefresh();store();realState=state;dev=D.create(state);state=dev.state;
  resetQuiz();render();openDevPanel();toast('开发者测试：正式存档已隔离');
 }
 function endDev(){
- if(!dev)return;state=realState;realState=null;dev=null;resetQuiz();closeModal();dateRefresh();store();render();adjustMusic();toast('已退出测试，正式存档未被修改');
+ if(!dev)return;if(placingDecor)cancelPlacement();state=realState;realState=null;dev=null;resetQuiz();closeModal();dateRefresh();store();render();adjustMusic();toast('已退出测试，正式存档未被修改');
 }
 function resetDev(fresh=false){
- if(!dev)return;dev=D.create(fresh?M.newState(M.dateKey()):realState);state=dev.state;resetQuiz();render();adjustMusic();openDevPanel();toast(fresh?'已创建全新测试牧场':'测试数据已恢复为正式存档的副本');
+ if(!dev)return;if(placingDecor)cancelPlacement();dev=D.create(fresh?M.newState(M.dateKey()):realState);state=dev.state;resetQuiz();render();adjustMusic();openDevPanel();toast(fresh?'已创建全新测试牧场':'测试数据已恢复为正式存档的副本');
 }
 function authError(code){return code===2?'错误次数过多，请等待60秒再试。':code===3?'无法保存。密码必须为6至12位数字。':'密码不正确。';}
 function pinField(placeholder){

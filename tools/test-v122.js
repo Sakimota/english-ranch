@@ -1,0 +1,22 @@
+const A=require('node:assert/strict'),M=require('../app/src/main/assets/game.js'),D=require('../app/src/main/assets/developer.js'),W=require('../app/src/main/assets/farm-world.js'),fs=require('fs'),vm=require('vm');
+const B=vm.runInNewContext(fs.readFileSync(__dirname+'/../app/src/main/assets/words.js','utf8')+'\nBOOKS');
+const s=M.newState('2026-12-27'),ok=r=>A.equal(r.ok,true,r.text),no=r=>A.equal(r.ok,false,r.text);
+s.gold=1000;s.rice=500;ok(M.expand(s,'pond'));const pond=s.ponds[0];let gold=s.gold;no(M.expand(s,'pond'));A.equal(s.gold,gold);
+ok(M.buy(s,'fry',6));ok(M.buy(s,'fishFeed',20));for(let i=0;i<5;i++)ok(M.stock(s,pond.id));no(M.stock(s,pond.id));A.equal(s.items.fry,1);A.equal(pond.fish.length,5);
+const id=pond.fish[0].id;ok(M.feedFish(s,id));no(M.feedFish(s,id));ok(M.feedPond(s,pond.id));A.equal(s.items.fishFeed,15);M.advance(s,'2026-12-28');A.ok(pond.fish.every(f=>f.growth===1));
+ok(M.feedFish(s,id));M.advance(s,'2026-12-29');A.equal(pond.fish[0].growth,2);A.equal(pond.fish[1].growth,1);
+ok(M.feedPond(s,pond.id));M.advance(s,'2026-12-30');A.equal(pond.fish[0].growth,3);A.equal(pond.fish[1].growth,2);ok(M.catchPond(s,pond.id));A.equal(s.items.fish,1);A.equal(pond.fish.length,4);ok(M.stock(s,pond.id));A.equal(pond.fish.length,5);
+for(let i=0;i<4;i++)ok(M.expand(s,'hen'));gold=s.gold;no(M.expand(s,'hen'));A.equal(s.hens.length,5);A.equal(s.gold,gold);
+ok(M.expand(s,'barn'));no(M.expand(s,'barn'));for(let i=0;i<3;i++)ok(M.expand(s,'cow'));no(M.expand(s,'cow'));A.equal(s.barns.length,1);A.equal(s.cows.length,3);
+const h=W.layout(s).height;ok(M.buyDecor(s,'bench'));ok(M.buyDecor(s,'flowers'));ok(M.buyDecor(s,'lantern'));ok(M.buyDecor(s,'arch'));A.equal(W.layout(s).height,h);
+no(M.buyDecor(s,'stones'));ok(M.placeDecor(s,'lantern','lamp-right-2'));no(M.placeDecor(s,'lantern','lawn-left-a'));no(M.placeDecor(s,'bench','lawn-left-b'));no(M.placeDecor(s,'flowers','pond'));no(M.placeDecor(s,'arch','mill-left'));ok(M.placeDecor(s,'bench','lawn-right-b'));ok(M.buyDecor(s,'windmill'));A.equal(W.layout(s).height,h+74);ok(M.placeDecor(s,'windmill','mill-right'));const l=W.layout(s);A.equal(l.decorItems.length,5);A.equal(l.decorItems.find(v=>v.key==='arch').y,l.height-16);
+ok(M.placeDecor(s,'windmill',null));A.equal(W.layout(s).height,h);ok(M.placeDecor(s,'windmill','mill-left'));
+A.deepEqual(M.init(M.parseBackup(M.makeBackup(s),B),s.lastDay),s);
+let bad=JSON.parse(JSON.stringify(s));bad.decorPositions.lantern='pond';A.throws(()=>M.parseBackup(JSON.stringify(bad),B));
+const dev=D.create(s);D.setFlag(dev,'free',true);for(const key of ['hen','cow','barn','pond'])no(D.act(dev,M.expand,[key]));no(D.act(dev,M.stock,[pond.id]));
+// A genuine 1.2-shaped old save with duplicate facilities, extra animals, active fish and placed stones.
+const old=M.newState('2026-12-27');old.rulesVersion=2;delete old.decorPositions;old.decorOwned={stones:true,flowers:true,lantern:true,arch:true};old.decorSlots=['stones','flowers','lantern','arch',null,null];old.gold=7;
+old.plots[0]={id:1,crop:'corn',growth:1,watered:null};old.ponds=[{id:4,stocked:true,growth:2,fed:'2026-12-27'},{id:5,stocked:true,growth:1,fed:null}];old.barns=[{id:6},{id:7}];old.cows=[8,9,10,11].map(id=>({id,fed:null,growth:0,milk:id===11?2:0}));for(let id=12;id<=16;id++)old.hens.push({id,eggs:id===16?2:0,fed:null});old.nextId=17;
+const upgraded=M.init(M.parseBackup(JSON.stringify(old),B),old.lastDay);A.equal(upgraded.gold,7+20+25+20+10+8);A.equal(upgraded.items.egg,2);A.equal(upgraded.items.milk,2);A.equal(upgraded.ponds.length,1);A.deepEqual(upgraded.ponds[0].fish.map(f=>f.growth),[2,1]);A.equal(upgraded.cows.length,3);A.equal(upgraded.hens.length,5);A.equal(upgraded.plots[0].legacyCorn,undefined);A.equal(upgraded.decorOwned.stones,undefined);A.equal(upgraded.decorPositions.arch,'gate');
+const snapshot=JSON.stringify(upgraded);M.init(upgraded,upgraded.lastDay);A.equal(JSON.stringify(upgraded),snapshot);
+console.log('PASS: strict capacities, independent 5-fish progress, bulk feed/harvest, integrated placement validation, 1.2 migration refunds and idempotence, developer limits');
