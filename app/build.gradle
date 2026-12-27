@@ -1,2 +1,31 @@
 plugins { id 'com.android.application' }
-android { namespace 'com.englishranch.daily'; compileSdk 35; defaultConfig { applicationId 'com.englishranch.daily'; minSdk 23; targetSdk 35; versionCode 2; versionName '1.1-beta' } }
+android {
+    namespace 'com.englishranch.daily'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.englishranch.daily'
+        minSdk 23
+        targetSdk 35
+        versionCode 3
+        versionName '1.1'
+    }
+    // For personal internal testing only. Keep the same private key for every APK.
+    // CI refuses to build without this configuration (see workflow).
+    signingConfigs {
+        if (System.getenv('RANCH_KEYSTORE_PATH')) {
+            stableDebug {
+                storeFile file(System.getenv('RANCH_KEYSTORE_PATH'))
+                storePassword System.getenv('RANCH_STORE_PASSWORD')
+                keyAlias (System.getenv('RANCH_KEY_ALIAS') ?: 'englishranch')
+                keyPassword (System.getenv('RANCH_KEY_PASSWORD') ?: System.getenv('RANCH_STORE_PASSWORD'))
+            }
+        }
+    }
+    buildTypes {
+        debug {
+            if (System.getenv('RANCH_KEYSTORE_PATH')) {
+                signingConfig signingConfigs.stableDebug
+            }
+        }
+    }
+}

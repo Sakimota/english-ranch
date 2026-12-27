@@ -85,7 +85,7 @@ function henPos(h,i,lay,t){
  const ax=Math.max(8,cellW*.40),ay=rows===1?26:11,phase=t*(.53+(h.id%5)*.035)+h.id*2;
  return{x:cx+Math.sin(phase)*ax,y:cy+Math.sin(t*.43+h.id*1.4)*ay,flip:Math.cos(phase)<0};
 }
-function draw(ctx,s,t,view,camera,effects=[]){
+function draw(ctx,s,t,view,camera,effects=[],night=(new Date().getHours()<8||new Date().getHours()>=18)){
  const l=layout(s),vw=view.width,vh=view.height;const z=camera.zoom;let ox=Math.round(vw/2-camera.x*z),oy=Math.round(vh/2-camera.y*z);
  if(l.width*z<=vw)ox=Math.round((vw-l.width*z)/2);else ox=clamp(ox,Math.round(vw-l.width*z),0);
  if(l.height*z<=vh)oy=Math.round((vh-l.height*z)/2);else oy=clamp(oy,Math.round(vh-l.height*z),0);
@@ -135,7 +135,21 @@ function draw(ctx,s,t,view,camera,effects=[]){
  for(let yy=Math.max(128,Math.floor(ymin/84)*84);yy<ymax+45;yy+=84){if(yy<l.height-22){tree(ctx,-8,yy+18,yy%2,t);tree(ctx,328,yy+30,0,t);}}
  if(visible(l.height-49,60)){fenceH(ctx,12,l.height-10,296,142,179);tree(ctx,23,l.height-17,1,t);tree(ctx,296,l.height-18,0,t);bush(ctx,119,l.height-23,1);bush(ctx,204,l.height-24,1);rock(ctx,131,l.height-29);flower(ctx,177,l.height-14,0);sign(ctx,162,l.height-21,'HOME')}
  // a pair of fluttering butterflies, small pixel-wing animation
- for(let i=0;i<4;i++){let by=128+i*75+Math.sin(t*.7+i)*16,bx=115+Math.sin(t*.95+i*1.7)*14;if(!visible(by,6))continue;R(ctx,bx,by,1,3,'#7f6c45');let wing=Math.sin(t*11+i)>0?4:2;R(ctx,bx-wing,by-1,wing,2,'#f4d399');R(ctx,bx+1,by-1,wing,2,'#fff2ba');}
+ for(let i=0;i<(night?0:4);i++){let by=128+i*75+Math.sin(t*.7+i)*16,bx=115+Math.sin(t*.95+i*1.7)*14;if(!visible(by,6))continue;R(ctx,bx,by,1,3,'#7f6c45');let wing=Math.sin(t*11+i)>0?4:2;R(ctx,bx-wing,by-1,wing,2,'#f4d399');R(ctx,bx+1,by-1,wing,2,'#fff2ba');}
+ // Local-time night lighting: a blue veil with warm windows and animated fireflies.
+ if(night){
+  ctx.save();ctx.setTransform(1,0,0,1,0,0);R(ctx,0,0,vw,vh,'rgba(17,36,78,.44)');
+  ctx.setTransform(z,0,0,z,ox,oy);
+  if(visible(0,125)){
+   // Warm windows in farmhouse and chicken coop; restrained glow stays in the scene.
+   for(const [xx,yy,ww,hh] of [[39,60,14,13],[80,60,14,13],[252,58,11,12]]){
+    R(ctx,xx-5,yy-5,ww+10,hh+10,'rgba(255,201,99,.12)');R(ctx,xx,yy,ww,hh,'#f2cc80');R(ctx,xx+2,yy+2,ww-4,hh-4,'#ffe4a0');
+    R(ctx,xx+Math.floor(ww/2),yy,1,hh,'#ad855b');R(ctx,xx,yy+Math.floor(hh/2),ww,1,'#ad855b');
+   }
+  }
+  for(let i=0;i<18;i++){const xx=14+rnd(i,27)*292+Math.sin(t*.65+i)*5,yy=12+rnd(i,41)*(l.height-25)+Math.sin(t*.6+i*1.8)*6;if(!visible(yy,5))continue;ctx.globalAlpha=.25+.55*(.5+.5*Math.sin(t*1.4+i));R(ctx,xx-2,yy-2,5,5,'rgba(255,236,150,.35)');R(ctx,xx,yy,1,2,'#fff3a5');}
+  ctx.restore();
+ }
  for(const e of effects){let r=l.plots.find(q=>q.id===e.id)||l.ponds.find(q=>q.id===e.id);let h=s.hens.findIndex(q=>q.id===e.id);let pt=r?{x:r.x+r.w/2,y:r.y+r.h/2}:h>=0?henPos(s.hens[h],h,l,t):null;if(!pt)continue;let age=t-e.start;if(age<0||age>1.1)continue;ctx.save();ctx.globalAlpha=1-age/1.1;for(let i=0;i<8;i++){let xx=pt.x+Math.sin(i*2.4)*age*24,yy=pt.y-6-age*22+Math.cos(i*2.4)*age*12;R(ctx,xx,yy,2,3,e.kind==='water'?'#b8e4f0':e.kind==='feed'?'#f3cf7c':'#fff0ad');}ctx.restore();}
  ctx.setTransform(1,0,0,1,0,0);return{layout:l,hits,transform:{x:ox,y:oy,z}};
 }

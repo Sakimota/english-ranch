@@ -30,3 +30,20 @@ body.farm-mode #farmPage.active{display:flex;flex-direction:column;flex:1;min-he
 .world-list-row{width:100%;display:flex;align-items:center;justify-content:space-between;text-align:left;border:1px solid #e5d8ba;background:#fff9ec;color:var(--ink);padding:11px;border-radius:12px;margin-bottom:6px}
 .world-list-row b,.world-list-row small{display:block}.world-list-row small{font-size:12px;color:var(--muted);margin-top:3px}.world-list-row>span{font-size:22px;color:var(--sage)}
 @media(max-width:350px){.farm-shortcut{font-size:10px;gap:2px}.farm-shortcut span{font-size:14px}.world-care{padding:4px}.farm-day b{font-size:15px}}
+
+/* 1.1: learning tabs, settings, and a readable local-time ranch phase. */
+.learn-tabs{display:flex;gap:7px;margin:10px 0}
+.learn-tabs button{flex:1;border:1px solid var(--line);background:#fff8e8;border-radius:12px;padding:11px 6px;font-weight:700;color:var(--ink);min-height:44px}
+.learn-tabs button.active{background:#e4edcf;color:#42633c;border-color:#b4c899}
+.learn-tabs b{background:#ead6a6;border-radius:8px;padding:1px 6px;margin-left:2px}
+.learn-bar[hidden]{display:none!important}
+.review-select{max-width:100%;width:100%;padding:10px;border:1px solid var(--line);border-radius:12px;background:#fff9eb;color:var(--ink);font:inherit;margin:8px 0}
+.settings-card{display:grid;gap:9px;padding:12px;border:1px solid var(--line);border-radius:16px;background:#fff9eb;margin-bottom:20px}
+.farm-day .day-phase{font-size:10px;color:#627d45;font-weight:700}
+body.farm-mode.ranch-night{background:#e5e5ed}
+body.farm-mode.ranch-night .app-head{background:#e4e7ef}
+body.ranch-night .world-stage{border-color:#5c6889;background:#35475e;box-shadow:0 3px 0 #8e96b0}
+body.ranch-night .farm-day b{color:#384a68}
+body.ranch-night .farm-day .day-phase{color:#445d8b}
+body.ranch-night .world-key{background:#263c61e8}
+body.ranch-night .world-controls button{background:#e9edf6e8;color:#354b70;border-color:#7f91b7;box-shadow:0 2px 0 #43577b}

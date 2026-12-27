@@ -1,7 +1,7 @@
 'use strict';
 const M=Ranch, KEY='english_ranch_v1', $=id=>document.getElementById(id);
 let stored;try{stored=JSON.parse(localStorage.getItem(KEY)||'null')}catch(_){}
-let state=M.init(stored),page='farm',tab='buy',quizStage='listen',quizKey='',heard=false,wordAudio=null,toastTimer=null,anim=null;
+let state=M.init(stored),learnMode='daily',reviewKey='',reviewStage='listen',reviewHeard=false,page='farm',tab='buy',quizStage='listen',quizKey='',heard=false,wordAudio=null,toastTimer=null,anim=null;
 const E=(t,c,txt)=>{const el=document.createElement(t);if(c)el.className=c;if(txt!==undefined)el.textContent=txt;return el};
 const pos=i=>((i%4)*100/3)+'% '+(Math.floor(i/4)*100/3)+'%';
 function sprite(i,cls=''){const el=E('div','art '+cls);el.style.backgroundPosition=pos(i);el.setAttribute('aria-hidden','true');return el;}
@@ -24,6 +24,7 @@ function render(){dateRefresh();document.body.classList.toggle('farm-mode',page=
 function button(label,fn,cls='primary',disabled=false){const b=E('button',cls,label);b.type='button';b.disabled=disabled;b.onclick=fn;return b;}
 const world=RanchWorld.mount($('farmCanvas'),openFarmObject);
 function renderFarm(){
+ updateDayPhase();
  const t=M.todo(state),n=t.water+t.chicken+t.fish+t.harvest;
  $('farmStats').textContent=state.plots.length+' 块田 · '+state.hens.length+' 只鸡'+(state.ponds.length?' · '+state.ponds.length+' 个塘':'');
  $('careCount').textContent=n?String(n):'✓';$('careSummary').textContent=n?'今日照料':'照料完成';$('careBtn').classList.toggle('all-done',!n);
@@ -105,9 +106,14 @@ function openReminder(){let body=openModal('牧场提醒');let row=E('div','shee
  let timeRow=E('label','sheet-row');timeRow.append(E('span','','提醒时间'));let input=document.createElement('input');input.type='time';input.value=state.notification.time;timeRow.append(input);body.append(timeRow,E('p','sheet-note','牧场内一直会显示待浇水、待喂食和可收获项目。开启手机提醒后，系统将在所选时间附近提醒你未完成的照料；需授权安卓通知，具体时间可能受系统省电设置影响。'));
  body.append(button('保存设置',()=>{if(enabled&&!window.FarmBridge){toast('此预览只支持应用内提醒；安装 APK 后可开启手机提醒',true);return;}state.notification={enabled,time:input.value||'19:00'};store();if(window.FarmBridge)try{FarmBridge.configureReminder(enabled,state.notification.time)}catch(_){}closeModal();toast('提醒设置已保存')},'primary wide'));
 }
-function stopAudio(){if(wordAudio){let a=wordAudio;wordAudio=null;a.pause();a.removeAttribute('src');a.load();}}
-function playWord(w,callback=()=>{}){stopAudio();try{const a=new Audio('audio/'+w.audio);wordAudio=a;const failed=()=>{if(wordAudio===a){wordAudio=null;toast('语音暂时无法播放，请重新打开应用',true)}};a.addEventListener('error',failed,{once:true});a.play().then(()=>{if(wordAudio===a)callback()}).catch(failed);}catch(_){toast('语音暂时无法播放',true)}}
+function stopAudio(){if(wordAudio){let a=wordAudio;wordAudio=null;a.pause();a.removeAttribute('src');a.load();}ducked=false;adjustMusic();}
+function playWord(w,callback=()=>{}){stopAudio();try{const a=new Audio('audio/'+w.audio);wordAudio=a;ducked=true;adjustMusic();a.addEventListener('ended',()=>{if(wordAudio===a){wordAudio=null;ducked=false;adjustMusic()}},{once:true});const failed=()=>{if(wordAudio===a){wordAudio=null;ducked=false;adjustMusic();toast('语音暂时无法播放，请重新打开应用',true)}};a.addEventListener('error',failed,{once:true});a.play().then(()=>{if(wordAudio===a)callback()}).catch(failed);}catch(_){ducked=false;adjustMusic();toast('语音暂时无法播放',true)}}
 function renderQuiz(){
+ const wrong=M.reviewList(state,BOOKS);
+ $('wrongCount').textContent=wrong.length;
+ $('dailyTab').classList.toggle('active',learnMode==='daily');$('reviewTab').classList.toggle('active',learnMode==='review');
+ $('dailyBar').hidden=learnMode==='review';$('learnNote').textContent=learnMode==='daily'?'听一听、读一读、补上字母。答错了可以再试，每天最多奖励10颗米粒。':'复习错词不消耗资源，也不额外奖励米粒。重新拼对后会移出错词本。';
+ if(learnMode==='review'){renderReview(wrong);return;}
  $('bookSelect').value=state.book;$('learnCount').textContent=state.daily.done.length+' / 10';$('learnProgress').style.width=state.daily.done.length*10+'%';
  let box=$('quiz');box.replaceChildren();const ch=M.currentWord(state,BOOKS);if(!ch){
    const card=E('div','quiz-card quiz-done');card.append(sprite(3),E('h2','','今天的英语挑战完成啦！'),E('p','','今天已经获得 10 颗米粒。明天继续努力，现在去照顾你的牧场吧！'),button('返回牧场',()=>showPage('farm'),'primary wide'));box.append(card);return;
@@ -127,12 +133,62 @@ function renderQuiz(){
    [...w.en].forEach((c,i)=>{if(positions.includes(i)){let x=document.createElement('input');x.type='text';x.maxLength=1;x.autocomplete='off';x.autocapitalize='none';x.spellcheck=false;x.inputMode='text';x.setAttribute('aria-label','第 '+(inputs.length+1)+' 个缺失字母');inputs.push(x);row.append(x);}else row.append(E('span',c===' '?'space':'',c===' '?'':c));});
    inputs.forEach((x,i)=>{x.addEventListener('input',()=>{x.value=x.value.replace(/[^a-zA-Z]/g,'').slice(-1);if(x.value&&inputs[i+1])inputs[i+1].focus()});x.addEventListener('keydown',e=>{if(e.key==='Backspace'&&!x.value&&inputs[i-1])inputs[i-1].focus();if(e.key==='Enter')submit()})});
    let msg=E('p','quiz-message','填上缺少的 '+positions.length+' 个字母');
-   const submit=()=>{if(dateRefresh()){render();return;}if(inputs.some(x=>!x.value)){msg.textContent='请先填完所有空格';return;}let r=M.learn(state,BOOKS,inputs.map(x=>x.value).join(''));if(!r.ok){msg.textContent=r.text;msg.style.color='var(--red)';toast(r.text,true);return;}stopAudio();store();heard=false;quizStage='listen';quizKey='';render();walletBounce('rice');toast(r.text)};
+   const submit=()=>{if(dateRefresh()){render();return;}if(inputs.some(x=>!x.value)){msg.textContent='请先填完所有空格';return;}let r=M.learn(state,BOOKS,inputs.map(x=>x.value).join(''));if(!r.ok){store();$('wrongCount').textContent=M.reviewList(state,BOOKS).length;msg.textContent=r.text;msg.style.color='var(--red)';toast(r.text,true);return;}stopAudio();store();heard=false;quizStage='listen';quizKey='';render();walletBounce('rice');toast(r.text)};
    card.append(row,msg,button('提交拼写',submit,'primary wide'),button('返回跟读',()=>{quizStage='listen';renderQuiz()},'outline wide'));
  }
  box.append(card);
 }
 $('bookSelect').onchange=e=>{state.book=e.target.value;quizKey='';heard=false;stopAudio();store();renderQuiz()};
+function changeLearnMode(mode){learnMode=mode;reviewStage='listen';reviewHeard=false;reviewKey='';stopAudio();renderQuiz();}
+$('dailyTab').onclick=()=>changeLearnMode('daily');$('reviewTab').onclick=()=>changeLearnMode('review');
+function renderReview(list){
+ const box=$('quiz');box.replaceChildren();
+ if(!list.length){const card=E('div','quiz-card quiz-done');card.append(sprite(3),E('h2','','错词本清空啦！'),E('p','','答错的单词会自动加入这里。复习不会增加每日米粒奖励。'),button('返回每日挑战',()=>changeLearnMode('daily'),'primary wide'));box.append(card);return}
+ const ch=list.find(x=>x.key===reviewKey)||list[0];
+ if(reviewKey!==ch.key){reviewKey=ch.key;reviewStage='listen';reviewHeard=false;}
+ const card=E('div','quiz-card');const w=ch.word;
+ const select=E('select','review-select');select.setAttribute('aria-label','选择需要复习的错词');
+ list.forEach(x=>{const opt=E('option','',x.word.cn+' · '+(x.book==='3-2'?'三下':'四上')+' · 错 '+x.count+' 次');opt.value=x.key;select.append(opt)});select.value=ch.key;
+ select.onchange=()=>{reviewKey=select.value;reviewStage='listen';reviewHeard=false;stopAudio();renderQuiz()};
+ card.append(E('div','quiz-unit','待复习 '+list.length+' 个 · '+w.unit),select);
+ if(reviewStage==='listen'){
+  card.append(E('div','word-en',w.en),E('div','word-cn',w.cn));
+  const next=button('跟读完成，重新拼写',()=>{reviewStage='spell';stopAudio();renderQuiz()},'primary wide',!reviewHeard);
+  card.append(button('🔊 听单词',()=>playWord(w,()=>{reviewHeard=true;next.disabled=false}),'listen-btn'),next);
+ }else{
+  card.append(E('div','word-cn',w.cn),button('🔊 再听一遍',()=>playWord(w),'listen-btn'));
+  const positions=M.blanks(w.en,'review|'+ch.key),row=E('div','word-blanks'),inputs=[];
+  [...w.en].forEach((c,i)=>{if(positions.includes(i)){const x=E('input');x.type='text';x.maxLength=1;x.autocomplete='off';x.autocapitalize='none';x.spellcheck=false;x.setAttribute('aria-label','第 '+(inputs.length+1)+' 个缺失字母');inputs.push(x);row.append(x)}else row.append(E('span',c===' '?'space':'',c===' '?'':c))});
+  const msg=E('p','quiz-message','补上缺失的字母');
+  const submit=()=>{if(inputs.some(x=>!x.value)){msg.textContent='请先填完所有空格';return}dateRefresh();const r=M.review(state,BOOKS,ch.key,inputs.map(x=>x.value).join(''));store();if(!r.ok){msg.textContent=r.text;msg.style.color='var(--red)';toast(r.text,true);return}stopAudio();reviewKey='';reviewStage='listen';reviewHeard=false;renderQuiz();toast(r.text)};
+  inputs.forEach((x,i)=>{x.addEventListener('input',()=>{x.value=x.value.replace(/[^a-zA-Z]/g,'').slice(-1);if(x.value&&inputs[i+1])inputs[i+1].focus()});x.addEventListener('keydown',e=>{if(e.key==='Backspace'&&!x.value&&inputs[i-1])inputs[i-1].focus();if(e.key==='Enter')submit()})});
+  card.append(row,msg,button('提交复习',submit,'primary wide'),button('返回跟读',()=>{reviewStage='listen';renderQuiz()},'outline wide'));
+ }
+ box.append(card);
+}
+function updateDayPhase(){const night=M.isNight();document.body.classList.toggle('ranch-night',night);$('dayPhase').textContent=night?'🌙 夜晚 · 18:00 – 08:00':'☀️ 白天 · 08:00 – 18:00';}
+const bgm=new Audio('music/ranch-bgm.mp3');bgm.loop=true;bgm.preload='auto';
+let audioUnlocked=false,appPaused=false,ducked=false;
+function adjustMusic(){const enabled=state.music.enabled&&!document.hidden&&!appPaused;bgm.volume=Math.max(0,Math.min(1,state.music.volume/100*(ducked ? 0.10 : 1)*.5));if(!enabled){bgm.pause();return}if(audioUnlocked&&bgm.paused)bgm.play().catch(()=>{});}
+function unlockMusic(){audioUnlocked=true;adjustMusic();}
+document.addEventListener('pointerdown',unlockMusic,{passive:true});document.addEventListener('keydown',unlockMusic);
+window.ranchAppPause=()=>{appPaused=true;stopAudio();adjustMusic()};window.ranchAppResume=()=>{appPaused=false;updateDayPhase();adjustMusic();if(dateRefresh())render()};
+function openMusic(){const body=openModal('背景音乐');const info=E('p','sheet-note','轻柔慵懒的原创牧场音乐；单词朗读时自动降低音量，退到后台自动暂停。');
+ const row=E('div','sheet-row');row.append(E('b','','播放音乐'));const toggle=button('',()=>{state.music.enabled=!state.music.enabled;toggle.classList.toggle('on',state.music.enabled);toggle.setAttribute('aria-checked',String(state.music.enabled));store();unlockMusic()},'switch'+(state.music.enabled?' on':''));toggle.setAttribute('role','switch');toggle.setAttribute('aria-label','背景音乐');toggle.setAttribute('aria-checked',String(state.music.enabled));row.append(toggle);
+ const volume=E('input');volume.type='range';volume.min='0';volume.max='100';volume.value=state.music.volume;volume.setAttribute('aria-label','音乐音量');const label=E('b','',volume.value+'%');volume.oninput=()=>{state.music.volume=Number(volume.value);label.textContent=volume.value+'%';adjustMusic();store()};const bar=E('label','sheet-row');bar.append(E('span','','音量'),volume,label);
+ body.append(info,row,bar,button('完成',closeModal,'primary wide'));
+}
+$('musicSettings').onclick=openMusic;
+function openData(){const body=openModal('备份与恢复');body.append(E('p','sheet-note','备份包含米粒、金币、词库进度、错词、动物、农田、库存与设置。请把 JSON 保存到手机“下载”文件夹或云盘，不要只放在应用内部。导入将替换当前存档，请优先导出当前数据。'),button('导出存档 JSON',exportBackup,'primary wide'),button('导入存档 JSON',()=>{if(window.FarmBridge&&FarmBridge.importBackup)FarmBridge.importBackup();else $('backupPicker').click()},'outline wide'));}
+$('dataSettings').onclick=openData;
+function exportBackup(){dateRefresh();store();const raw=M.makeBackup(state);if(window.FarmBridge&&FarmBridge.exportBackup){FarmBridge.exportBackup(raw);return}const a=E('a');a.href=URL.createObjectURL(new Blob([raw],{type:'application/json'}));a.download='英语牧场存档-'+M.dateKey()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
+window.ranchBackupResult=(ok,msg)=>toast(msg,!ok);
+window.ranchImportBackup=raw=>{
+ try{const candidate=M.parseBackup(raw,BOOKS);const body=openModal('确认恢复存档');body.append(E('p','sheet-note','存档日期：'+candidate.lastDay+'，米粒 '+candidate.rice+'，金币 '+candidate.gold+'，累计完成 '+candidate.totalWords+' 词。恢复会覆盖当前存档。'),button('确认恢复',()=>{
+   try{localStorage.setItem(KEY+'_before_restore',JSON.stringify(state));const restored=M.init(candidate);localStorage.setItem(KEY,JSON.stringify(restored));state=restored;quizStage='listen';quizKey='';heard=false;reviewKey='';reviewStage='listen';reviewHeard=false;stopAudio();store();if(window.FarmBridge)FarmBridge.configureReminder(state.notification.enabled,state.notification.time);adjustMusic();closeModal();render();toast('存档恢复成功');}catch(e){toast('恢复失败：'+e.message,true)}
+ },'primary wide'),button('取消',closeModal,'outline wide'))}catch(e){toast('导入失败：'+e.message,true)}
+};
+$('backupPicker').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;if(f.size>512*1024){toast('备份文件过大',true);return}try{window.ranchImportBackup(await f.text())}catch(_){toast('读取备份失败',true)}};
 function renderMarket(){
  document.querySelectorAll('#marketTabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
  const box=$('marketGrid');box.replaceChildren();box.className='market-grid';
@@ -145,5 +201,5 @@ function renderMarket(){
 }
 function renderBag(){$('bagRice').textContent=state.rice;$('bagGold').textContent=state.gold;let res=$('bagItems'),goods=$('bagGoods');res.replaceChildren();goods.replaceChildren();for(const [k,v] of Object.entries(M.RES)){const item=E('div','bag-item '+(state.items[k]?'':'empty'));item.append(sprite(v.art),E('div','name',v.name),E('b','',state.items[k]));(v.cost?res:goods).append(item);}}
 document.querySelectorAll('.bottom-nav button').forEach(b=>b.onclick=()=>showPage(b.dataset.page));document.querySelectorAll('#marketTabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;renderMarket()});$('farmLearn').onclick=()=>showPage('learn');$('bagMarket').onclick=()=>showPage('market');
-document.addEventListener('visibilitychange',()=>{if(document.hidden){world.setActive(false);stopAudio();store()}else{dateRefresh();render()}});setInterval(()=>{if(dateRefresh())render()},30000);
-hydrate();store();render();
+document.addEventListener('visibilitychange',()=>{if(document.hidden){world.setActive(false);stopAudio();adjustMusic();store()}else{dateRefresh();render();updateDayPhase();adjustMusic()}});setInterval(()=>{updateDayPhase();if(dateRefresh())render()},1000);
+hydrate();store();render();updateDayPhase();adjustMusic();

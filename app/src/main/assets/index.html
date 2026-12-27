@@ -5,7 +5,7 @@
 <header class="app-head"><div class="brand"><div class="brand-mark" aria-hidden="true">🌿</div><div><h1>英语牧场</h1><span id="dayLabel">每天进步一点点</span></div></div><div class="top-wallet"><div class="wallet rice"><span>🌾</span><b id="rice">0</b></div><div class="wallet gold"><span>🪙</span><b id="gold">0</b></div></div></header>
 <main>
 <section id="farmPage" class="page active" aria-label="牧场">
- <div class="farm-hud"><div class="farm-day"><b>我的牧场</b><span id="farmStats"></span></div><button id="careBtn" class="world-care"><span aria-hidden="true">✿</span><span id="careSummary">今日照料</span><b id="careCount"></b></button></div>
+ <div class="farm-hud"><div class="farm-day"><b>我的牧场</b><span id="farmStats"></span><span id="dayPhase" class="day-phase"></span></div><button id="careBtn" class="world-care"><span aria-hidden="true">✿</span><span id="careSummary">今日照料</span><b id="careCount"></b></button></div>
  <div class="world-stage">
   <canvas id="farmCanvas" tabindex="0" aria-label="可互动像素牧场地图，点击农田、母鸡、鸡舍、鱼塘或扩建标牌；也可使用照料清单进行操作。">请使用照料清单操作牧场。</canvas>
   <div class="world-controls"><button id="zoomIn" aria-label="放大地图">＋</button><button id="zoomOut" aria-label="缩小地图">−</button><button id="mapOverview" aria-label="查看牧场全景">⌂</button></div>
@@ -14,10 +14,11 @@
  <div class="farm-tools"><button id="farmLearn" class="farm-shortcut"><span>📖</span><b>学习</b><small id="farmLearnCount"></small></button><button id="farmExpand" class="farm-shortcut"><span>🪵</span><b>扩建牧场</b></button><button id="farmReminder" class="farm-shortcut"><span>🔔</span><b>提醒</b></button></div>
 </section>
 <section id="learnPage" class="page" aria-label="英语学习">
- <div class="section-heading first"><h2>每日英语挑战</h2><span class="badge">奖励 🌾 10</span></div>
- <div class="learn-bar"><div class="learn-info"><div><b id="learnCount">0 / 10</b><small>今日已完成</small></div><select id="bookSelect" aria-label="选择英语教材"><option value="3-2">三年级下册</option><option value="4-1">四年级上册</option></select></div><div class="track"><i id="learnProgress"></i></div></div>
+ <div class="section-heading first"><h2>英语学习</h2><span class="badge">奖励 🌾 10</span></div>
+ <div class="learn-tabs"><button id="dailyTab" class="active">每日挑战</button><button id="reviewTab">错词复习 <b id="wrongCount">0</b></button></div>
+ <div class="learn-bar" id="dailyBar"><div class="learn-info"><div><b id="learnCount">0 / 10</b><small>今日已完成</small></div><select id="bookSelect" aria-label="选择英语教材"><option value="3-2">三年级下册</option><option value="4-1">四年级上册</option></select></div><div class="track"><i id="learnProgress"></i></div></div>
  <div id="quiz"></div>
- <div class="note">听一听、读一读、补上字母。答错了可以再试，每天最多奖励10颗米粒。</div>
+ <div class="note" id="learnNote">听一听、读一读、补上字母。答错了可以再试，每天最多奖励10颗米粒。</div>
 </section>
 <section id="marketPage" class="page" aria-label="市场">
  <div class="market-banner"><div><div class="eyebrow">欢迎来到</div><h2>牧场小市场</h2><p>用努力换来小小的丰收。</p></div><div class="art market-art" data-art="12"></div></div>
@@ -30,10 +31,13 @@
  <div class="section-heading"><h2>育成资源</h2></div><div id="bagItems" class="bag-grid"></div>
  <div class="section-heading"><h2>农产品</h2></div><div id="bagGoods" class="bag-grid"></div>
  <button class="primary wide" id="bagMarket">前往市场</button>
+ <div class="section-heading"><h2>游戏设置</h2><span class="subtle">1.1</span></div>
+ <div class="settings-card"><button id="musicSettings" class="outline wide">♫ 背景音乐设置</button><button id="dataSettings" class="outline wide">💾 备份与恢复</button></div>
 </section>
 </main>
 <nav class="bottom-nav" aria-label="主菜单"><button data-page="farm" class="active"><span>🏡</span>牧场<i id="careDot"></i></button><button data-page="learn"><span>📚</span>英语</button><button data-page="market"><span>🛒</span>市场</button><button data-page="bag"><span>🎒</span>仓库</button></nav>
 <div class="toast" id="toast" role="status"></div>
 <div class="modal" id="modal" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div class="grip"></div><div class="sheet-head"><h2 id="modalTitle"></h2><button id="closeModal" class="close" aria-label="关闭">×</button></div><div id="modalBody" class="sheet-body"></div></div></div>
+<input type="file" id="backupPicker" accept=".json,application/json" hidden>
 <script src="words.js"></script><script src="game.js"></script><script src="farm-world.js"></script><script src="ui.js"></script>
 </body></html>

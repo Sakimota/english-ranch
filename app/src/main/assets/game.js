@@ -15,12 +15,13 @@ const blankInventory=()=>Object.fromEntries(Object.keys(RES).map(k=>[k,0]));
 const makePlot=id=>({id,crop:null,growth:0,watered:null});
 const makeHen=id=>({id,fed:null,eggs:0});
 const makePond=id=>({id,stocked:false,growth:0,fed:null});
-const newState=(day=dateKey())=>({schema:1,lastDay:day,rice:0,gold:0,items:blankInventory(),plots:[makePlot(1),makePlot(2)],hens:[makeHen(3)],ponds:[],nextId:4,book:'3-2',cursor:{'3-2':0,'4-1':0},daily:{date:day,done:[]},totalWords:0,notification:{enabled:false,time:'19:00'}});
+const newState=(day=dateKey())=>({schema:1,lastDay:day,rice:0,gold:0,items:blankInventory(),plots:[makePlot(1),makePlot(2)],hens:[makeHen(3)],ponds:[],nextId:4,book:'3-2',cursor:{'3-2':0,'4-1':0},daily:{date:day,done:[]},totalWords:0,wrongWords:{},music:{enabled:true,volume:35},notification:{enabled:false,time:'19:00'}});
 const ok=(text,kind='ok')=>({ok:true,text,kind}),no=text=>({ok:false,text});
 const int=n=>Math.max(0,Math.floor(Number(n)||0));
 function init(saved,day=dateKey()){
  let s=saved&&saved.schema===1?saved:newState(day);
  s.items=Object.assign(blankInventory(),s.items||{});s.cursor=Object.assign({'3-2':0,'4-1':0},s.cursor||{});s.notification=Object.assign({enabled:false,time:'19:00'},s.notification||{});
+ s.wrongWords=Object.assign({},s.wrongWords||{});s.music=Object.assign({enabled:true,volume:35},s.music||{});
  if(!s.daily||!Array.isArray(s.daily.done))s.daily={date:s.lastDay,done:[]};
  advance(s,day);return s;
 }
@@ -100,9 +101,47 @@ function blanks(word,seed){
 function learn(s,books,answers){
  const ch=currentWord(s,books);if(!ch)return no('今天的10个单词已完成');
  const w=ch.word.en,pos=blanks(w,s.lastDay+'|'+ch.book+'|'+ch.index),expect=pos.map(i=>w[i].toLowerCase()).join('');
- if(String(answers).trim().toLowerCase()!==expect)return no('再仔细听一听，继续加油！');
+ if(String(answers).trim().toLowerCase()!==expect){recordWrong(s,ch);return no('再仔细听一听，继续加油！已收入错词本');}
  s.daily.done.push({key:canonical(w),book:ch.book,en:w});s.cursor[ch.book]=int(s.cursor[ch.book])+ch.skip+1;s[R]++;s.totalWords=int(s.totalWords)+1;
  return ok('拼写正确！获得 1 颗米粒','rice');
+}
+const wrongKey=ch=>ch.book+'|'+canonical(ch.word.en);
+function recordWrong(s,ch){
+ const key=wrongKey(ch),old=s.wrongWords[key];
+ s.wrongWords[key]={book:ch.book,index:ch.index,en:ch.word.en,count:int(old?.count)+1,lastDay:s.lastDay};
+}
+function reviewList(s,books){
+ return Object.entries(s.wrongWords).map(([key,r])=>{
+  let list=books[r.book]||[],index=int(r.index);
+  if(!list[index]||canonical(list[index].en)!==canonical(r.en))index=list.findIndex(w=>canonical(w.en)===canonical(r.en));
+  return index<0?null:{key,book:r.book,index,word:list[index],count:r.count};
+ }).filter(Boolean).sort((a,b)=>b.count-a.count||a.key.localeCompare(b.key));
+}
+function review(s,books,key,answers){
+ const ch=reviewList(s,books).find(x=>x.key===key);
+ if(!ch)return no('这个错词已经复习完成');
+ const positions=blanks(ch.word.en,'review|'+key),expect=positions.map(i=>ch.word.en[i].toLowerCase()).join('');
+ if(String(answers).trim().toLowerCase()!==expect){recordWrong(s,ch);return no('再试一试，错词仍保留在错词本');}
+ delete s.wrongWords[key];return ok('复习正确！这个单词已移出错词本','review');
+}
+function isNight(d=new Date()){const h=d.getHours();return h<8||h>=18;}
+const validDate=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v));
+const validInt=v=>Number.isSafeInteger(v)&&v>=0&&v<=1000000000;
+function makeBackup(s){return JSON.stringify({app:'com.englishranch.daily',format:1,exportedAt:new Date().toISOString(),state:s},null,2)}
+function parseBackup(raw,books){
+ let doc=JSON.parse(raw),s=doc.app==='com.englishranch.daily'&&doc.format===1?doc.state:doc.schema===1?doc:null;
+ if(!s||s.schema!==1||!validDate(s.lastDay)||!validInt(s.rice)||!validInt(s.gold)||!validInt(s.totalWords)||!validInt(s.nextId)||!Object.prototype.hasOwnProperty.call(books,s.book))throw Error('不是有效的英语牧场存档');
+ if(!s.items||Object.keys(RES).some(k=>s.items[k]!=null&&!validInt(s.items[k])))throw Error('仓库数据无效');
+ if(!s.daily||!validDate(s.daily.date)||s.daily.date!==s.lastDay||!Array.isArray(s.daily.done)||s.daily.done.length>10||s.daily.done.some(r=>!r||typeof r.key!=='string'||typeof r.en!=='string'||!Object.prototype.hasOwnProperty.call(books,r.book))||new Set(s.daily.done.map(r=>r.key)).size!==s.daily.done.length)throw Error('学习记录无效');
+ if(!s.cursor||Object.keys(books).some(k=>!validInt(s.cursor[k])))throw Error('学习进度无效');
+ if(!Array.isArray(s.plots)||!Array.isArray(s.hens)||!Array.isArray(s.ponds)||!s.plots.length||!s.hens.length||s.plots.length+s.hens.length+s.ponds.length>10000)throw Error('牧场设施数据无效');
+ const dayOrNull=v=>v===null||validDate(v);const idOK=x=>x&&validInt(x.id)&&x.id>0;
+ if(s.plots.some(x=>!idOK(x)||!(x.crop===null||Object.prototype.hasOwnProperty.call(crops,x.crop))||!validInt(x.growth)||x.growth>2||!dayOrNull(x.watered))||s.hens.some(x=>!idOK(x)||!validInt(x.eggs)||!dayOrNull(x.fed))||s.ponds.some(x=>!idOK(x)||typeof x.stocked!=='boolean'||!validInt(x.growth)||x.growth>3||!dayOrNull(x.fed)))throw Error('动植物数据无效');
+ const ids=[...s.plots,...s.hens,...s.ponds].map(x=>x.id);if(new Set(ids).size!==ids.length||s.nextId<=Math.max(...ids))throw Error('设施编号有冲突');
+ if(s.wrongWords!=null&&(typeof s.wrongWords!=='object'||Array.isArray(s.wrongWords)||Object.entries(s.wrongWords).some(([key,x])=>!x||!Object.prototype.hasOwnProperty.call(books,x.book)||typeof x.en!=='string'||!validInt(x.index)||!validInt(x.count)||!validDate(x.lastDay)||key!==x.book+'|'+canonical(x.en))))throw Error('错词数据无效');
+ if(s.music!=null&&(typeof s.music.enabled!=='boolean'||!validInt(s.music.volume)||s.music.volume>100))throw Error('音乐设置无效');
+ if(s.notification!=null&&(typeof s.notification.enabled!=='boolean'||!/^([01]\d|2[0-3]):[0-5]\d$/.test(s.notification.time)))throw Error('提醒设置无效');
+ return s;
 }
 function todo(s){
  return {water:s.plots.filter(p=>p.crop&&p.growth<2&&p.watered!==s.lastDay).length,
@@ -110,6 +149,6 @@ function todo(s){
  fish:s.ponds.filter(p=>p.stocked&&p.growth<3&&p.fed!==s.lastDay).length,
  harvest:s.plots.filter(p=>p.crop&&p.growth>=2).length+s.hens.filter(h=>h.eggs>0).length+s.ponds.filter(p=>p.stocked&&p.growth>=3).length};
 }
-const api={RES,EXPANSION,crops,dateKey,newState,init,advance,buy,sell,expand,plant,water,harvest,feedHen,collectEgg,stock,feedFish,catchFish,currentWord,blanks,learn,todo};
+const api={RES,EXPANSION,crops,dateKey,newState,init,advance,buy,sell,expand,plant,water,harvest,feedHen,collectEgg,stock,feedFish,catchFish,currentWord,blanks,learn,reviewList,review,isNight,makeBackup,parseBackup,todo};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Ranch=api;
 })(typeof window!=='undefined'?window:globalThis);
