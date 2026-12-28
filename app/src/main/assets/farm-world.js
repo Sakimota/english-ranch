@@ -142,7 +142,7 @@ function layout(s,placement=null){
  const nextPond=ponds.length?null:{x:187,y:237,w:111,h:76,type:'expandPond'};
  const barns=s.barns.map(b=>({type:'barn',id:b.id,index:0,x:24,y:baseHeight+10,w:90,h:63,zone:{x:187,y:baseHeight+8,w:116,h:74}}));
  const nextBarn=barns.length?null:{type:'expandBarn',x:136,y:baseHeight-82,w:48,h:39};
- const decorSpots=M.decorSpots(s,placement),decorItems=Object.entries(s.decorPositions||{}).filter(([key,id])=>id&&M.DECOR[key]).map(([key,id])=>({...decorSpots.find(v=>v.id===id),key})).filter(v=>v.id);
+ const decorSpots=M.decorSpots(s,placement),decorItems=Object.entries(s.decorPositions||{}).filter(([instance,id])=>id&&M.DECOR[M.decorKey(instance)]).map(([instance,id])=>({...decorSpots.find(v=>v.id===id),key:M.decorKey(instance),instance})).filter(v=>v.id);
  return{width:W,height,baseHeight,yard,henCount:s.hens.length,plots,ponds,nextPlot,nextPond,nextBarn,barns,decorSpots,decorItems,house:{type:'house',x:25,y:24,w:86,h:70},coop:{type:'coop',x:213,y:30,w:62,h:60}};
 }
 function henPos(h,i,lay,t){
@@ -177,6 +177,16 @@ function draw(ctx,s,t,view,camera,effects=[],night=(new Date().getHours()<8||new
  for(let yy=Math.max(y,Math.floor(ymin/12)*12);yy<Math.min(bot+1,ymax);yy+=12){if(yy>y+19&&yy<y+39){woodPost(ctx,305,yy);continue;}woodPost(ctx,179,yy);woodPost(ctx,305,yy);if(yy<bot-3){R(ctx,181,yy+1,1,10,'#b38d5c');R(ctx,307,yy+1,1,10,'#b38d5c');}}
  if(visible(y+10,28)){R(ctx,274,y+13,23,11,'#8c6b44');R(ctx,275,y+14,21,7,'#cfb576');R(ctx,277,y+15,17,3,'#e8c97f');for(let i=0;i<6;i++)R(ctx,278+i*3,y+17-(i%2),1,1,'#bd975b');R(ctx,275,y+21,21,2,'#9d7947');}
  const hits=[l.house,l.coop];
+ if(M.weekendKey(s.lastDay)&&visible(94,34)){
+  const x=119,y=119;shadow(ctx,x-8,y+2,18,4);
+  // straw-hatted visiting merchant, a produce basket and subtle idle movement
+  const bob=Math.sin(t*2.5)>.7?1:0;
+  R(ctx,x-6,y-20-bob,13,3,'#9a794a');R(ctx,x-4,y-25-bob,9,6,'#d6b66f');R(ctx,x-9,y-20-bob,18,2,'#b89152');
+  R(ctx,x-4,y-17-bob,9,7,'#efc59a');R(ctx,x+1,y-15-bob,1,1,'#705241');R(ctx,x-5,y-10-bob,11,10,'#7f9562');R(ctx,x-2,y-10-bob,5,9,'#b78c53');
+  R(ctx,x-4,y,3,4,'#76593d');R(ctx,x+2,y,3,4,'#76593d');R(ctx,x+6,y-8,9,8,'#a77b4a');R(ctx,x+7,y-10,7,3,'#648c49');R(ctx,x+9,y-10,3,3,'#cc644a');
+  bubble(ctx,x,y-27,'ready',t);hits.push({type:'merchant',x:x-12,y:y-34,w:29,h:40});
+ }
+
  // farming section, two plots per row, open land becomes plots as acquired
  for(let i=0;i<l.plots.length;i++){const p=l.plots[i];if(visible(p.y-18,p.h+30)){plot(ctx,p,s.plots[i],t,s.lastDay);hits.push(p)}}
  if(visible(l.nextPlot.y,80)){const r=l.nextPlot;for(let i=0;i<5;i++){let fx=r.x+7+i*10,fy=r.y+35+(i%2)*5;flower(ctx,fx,fy,i)}sign(ctx,r.x+r.w/2,r.y+24,'+');bubble(ctx,r.x+r.w/2,r.y+1,'plus',t);hits.push(r);}
@@ -217,14 +227,14 @@ function draw(ctx,s,t,view,camera,effects=[],night=(new Date().getHours()<8||new
  for(const item of l.decorItems.filter(v=>v.key!=='arch').sort((a,b)=>a.y-b.y)){
   if(!visible(item.y-42,55))continue;decor(ctx,item.key,item.x,item.y,t);
   const w=item.key==='windmill'?44:item.key==='flowers'?40:item.key==='bench'?26:16;
-  hits.push({type:'decor',key:item.key,id:item.id,x:item.x-w/2,y:item.y-(item.key==='windmill'?40:26),w,h:item.key==='windmill'?48:35});
+  hits.push({type:'decor',key:item.key,instance:item.instance,id:item.id,x:item.x-w/2,y:item.y-(item.key==='windmill'?40:26),w,h:item.key==='windmill'?48:35});
  }
  // A narrow walking trail and animated birds in the garden.
  for(let i=0;i<2;i++){let bx=36+i*75+Math.sin(t*.52+i*2)*10,by=l.height-42+Math.sin(t*.44+i)*6;
   if(visible(by,8)){let d=Math.cos(t*.52+i*2)>0?1:-1;R(ctx,bx-3,by-2,7,4,'#806d50');R(ctx,bx-2,by-3,5,3,'#c6af82');R(ctx,bx+d*3,by-4,3,3,'#9e8967');R(ctx,bx+d*5,by-3,2,1,'#bc9163');R(ctx,bx,by+2,1,2,'#826a47');}}
  // irregular wooded borders and small details outside usable plots
  for(let yy=Math.max(128,Math.floor(ymin/84)*84);yy<ymax+45;yy+=84){if(yy<l.height-22){tree(ctx,-8,yy+18,yy%2,t);tree(ctx,328,yy+30,0,t);}}
- if(visible(l.height-49,60)){fenceH(ctx,12,l.height-10,296,142,179);tree(ctx,23,l.height-17,1,t);tree(ctx,296,l.height-18,0,t);bush(ctx,119,l.height-23,1);bush(ctx,204,l.height-24,1);rock(ctx,131,l.height-29);flower(ctx,177,l.height-14,0);const gate=l.decorItems.find(v=>v.key==='arch');if(gate){decor(ctx,'arch',gate.x,gate.y,t);hits.push({type:'decor',key:'arch',id:'gate',x:gate.x-20,y:gate.y-30,w:40,h:40});}else sign(ctx,162,l.height-21,'HOME')}
+ if(visible(l.height-49,60)){fenceH(ctx,12,l.height-10,296,142,179);tree(ctx,23,l.height-17,1,t);tree(ctx,296,l.height-18,0,t);bush(ctx,119,l.height-23,1);bush(ctx,204,l.height-24,1);rock(ctx,131,l.height-29);flower(ctx,177,l.height-14,0);const gate=l.decorItems.find(v=>v.key==='arch');if(gate){decor(ctx,'arch',gate.x,gate.y,t);hits.push({type:'decor',key:'arch',instance:'arch',id:'gate',x:gate.x-20,y:gate.y-30,w:40,h:40});}else sign(ctx,162,l.height-21,'HOME')}
  // a pair of fluttering butterflies, small pixel-wing animation
  for(let i=0;i<(night?0:4);i++){let by=128+i*75+Math.sin(t*.7+i)*16,bx=115+Math.sin(t*.95+i*1.7)*14;if(!visible(by,6))continue;R(ctx,bx,by,1,3,'#7f6c45');let wing=Math.sin(t*11+i)>0?4:2;R(ctx,bx-wing,by-1,wing,2,'#f4d399');R(ctx,bx+1,by-1,wing,2,'#fff2ba');}
  // Local-time night lighting: a blue veil with warm windows and animated fireflies.
@@ -246,7 +256,7 @@ function draw(ctx,s,t,view,camera,effects=[],night=(new Date().getHours()<8||new
  for(const e of effects){let r=l.plots.find(q=>q.id===e.id)||l.ponds.find(q=>q.id===e.id);let h=s.hens.findIndex(q=>q.id===e.id);let ci=(s.cows||[]).findIndex(q=>q.id===e.id);let pt=r?{x:r.x+r.w/2,y:r.y+r.h/2}:h>=0?henPos(s.hens[h],h,l,t):ci>=0?cowPos(s.cows[ci],ci,l,t):null;if(!pt)continue;let age=t-e.start;if(age<0||age>1.1)continue;ctx.save();ctx.globalAlpha=1-age/1.1;for(let i=0;i<8;i++){let xx=pt.x+Math.sin(i*2.4)*age*24,yy=pt.y-6-age*22+Math.cos(i*2.4)*age*12;R(ctx,xx,yy,2,3,e.kind==='water'?'#b8e4f0':e.kind==='feed'?'#f3cf7c':'#fff0ad');}ctx.restore();}
  // Placement overlay appears only while selecting a supported surface. Invalid taps never move objects.
  if(placement){const spots=l.decorSpots.filter(v=>v.type===M.decorType(placement));
-  for(const p of spots){if(!visible(p.y-10,25))continue;const occupied=l.decorItems.some(d=>d.id===p.id&&d.key!==placement);
+  for(const p of spots){if(!visible(p.y-10,25))continue;const occupied=l.decorItems.some(d=>d.id===p.id&&d.instance!==placement);
    R(ctx,p.x-9,p.y-8,18,16,occupied?'#a36b51':'#456d46');R(ctx,p.x-7,p.y-6,14,12,occupied?'#dea184':'#eff6c2');
    R(ctx,p.x-5,p.y-1,10,2,occupied?'#a36b51':'#426e40');if(!occupied)R(ctx,p.x-1,p.y-5,2,10,'#426e40');
    hits.push({type:'decorSpot',id:p.id,x:p.x-12,y:p.y-11,w:24,h:23,occupied});

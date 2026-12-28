@@ -19,7 +19,7 @@ M.advance(s,day(7));A.equal(s.cows[0].growth,1);success(M.feedCow(s,id));M.advan
 success(M.collectMilk(s,id));fail(M.collectMilk(s,id));const cash=s.gold;success(M.sell(s,'milk'));A.equal(s.gold,cash+4);
 const dGold=s.gold;success(M.buyDecor(s,'flowers'));success(M.buyDecor(s,'lantern'));A.equal(s.gold,dGold-13);A.equal(s.decorPositions.flowers,'lawn-left-a');A.equal(s.decorPositions.lantern,'lamp-left-0');
 fail(M.buyDecor(s,'flowers'));fail(M.placeDecor(s,'windmill','mill-left'));fail(M.placeDecor(s,'flowers','lamp-left-0'));const dCash=s.gold;
-success(M.placeDecor(s,'flowers','lawn-right-b'));success(M.placeDecor(s,'flowers',null));A.equal(s.decorOwned.flowers,true);success(M.placeDecor(s,'flowers','lawn-left-b'));A.equal(s.gold,dCash);
+success(M.placeDecor(s,'flowers','lawn-right-b'));success(M.placeDecor(s,'flowers',null));A.equal(s.decorOwned.flowers,1);success(M.placeDecor(s,'flowers','lawn-left-b'));A.equal(s.gold,dCash);
 A.deepEqual(M.init(M.parseBackup(M.makeBackup(s),B),day(8)),s);
 for(const mutate of [v=>v.decorPositions.flowers='pond',v=>v.decorPositions.lantern='lawn-left-b',v=>v.cows[0].growth=2,v=>v.barns=[]]){const bad=JSON.parse(JSON.stringify(s));mutate(bad);A.throws(()=>M.parseBackup(JSON.stringify(bad),B));}
 const old=M.newState(day(1));old.rice=55;old.gold=42;old.items.cornSeed=1;old.items.egg=7;old.plots[0]={id:1,crop:'corn',growth:1,watered:day(1)};

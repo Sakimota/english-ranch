@@ -50,9 +50,17 @@ function learnOne(d,books){const s=d.state,ch=M.currentWord(s,books);if(!ch)retu
 function learnAll(d,books){let n=0;while(M.currentWord(d.state,books)&&n<10){if(!learnOne(d,books).ok)break;n++;}return n;}
 function wrongOne(d,books){return M.currentWord(d.state,books)?M.learn(d.state,books,'!测试错词!'):{ok:false,text:'今日10词已完成，请模拟下一天后再试'};}
 function unlockCatalog(d){for(const k of Object.keys(M.CATALOG))d.state.catalog[k]=true;}
-function unlockDecor(d){const s=d.state;for(const k of Object.keys(M.DECOR)){s.decorOwned[k]=true;if(!s.decorPositions[k])s.decorPositions[k]=M.defaultDecorSpot(s,k);}}
+function unlockDecor(d){const s=d.state;for(const k of Object.keys(M.DECOR)){s.decorOwned[k]=M.DECOR_LIMITS[k];for(const id of M.decorInstances(s,k))if(!s.decorPositions[id])s.decorPositions[id]=M.defaultDecorSpot(s,id);}}
+function merchantWeekend(d){const s=d.state;if(!M.weekendKey(s.lastDay))M.advance(s,M.nextWeekend(s.lastDay));return M.syncMerchant(s);}
+function merchantQuiz(d){const o=merchantWeekend(d);if(!o||M.merchantQuizDone(o))return {ok:false,text:'本周商人对话已结束'};
+ while(!M.merchantQuizDone(o)){const q=M.merchantQuestions(o)[o.quiz.index],answer=M.merchantBlanks(o).map(i=>q.word[i]).join('');M.answerMerchant(d.state,o.week,answer,o.quiz.index);}
+ return {ok:true,text:'商人英语对话测试完成'};
+}
+function merchantOrder(d){return M.outstandingOrders(d.state)[0]||null;}
+function merchantFill(d){const o=merchantOrder(d);if(!o)return {ok:false,text:'请先与商人对话并接受订单'};for(const [k,n] of Object.entries(o.items))d.state.items[k]=Math.max(n,d.state.items[k]||0);return {ok:true,text:'测试订单已备齐'};}
+function merchantDelivery(d){const o=merchantOrder(d);if(!o)return {ok:false,text:'请先接受订单'};if(d.state.lastDay<o.deliveryStart)M.advance(d.state,o.deliveryStart);return {ok:true,text:'已跳转至交货周末'};}
 function setPhase(d,mode){if(['auto','day','night'].includes(mode))d.phase=mode;}
 function isNight(d,date=new Date()){return d?.phase==='night'?true:d?.phase==='day'?false:M.isNight(date);}
-const api={FLAGS,create,setFlag,act,nextDay,learnOne,learnAll,wrongOne,unlockCatalog,unlockDecor,setPhase,isNight,cropsReady,animalReady};
+const api={merchantWeekend,merchantQuiz,merchantFill,merchantDelivery,FLAGS,create,setFlag,act,nextDay,learnOne,learnAll,wrongOne,unlockCatalog,unlockDecor,setPhase,isNight,cropsReady,animalReady};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.RanchDev=api;
 })(typeof window!=='undefined'?window:globalThis);

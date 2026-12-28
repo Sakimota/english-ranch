@@ -6,8 +6,8 @@ android {
         applicationId 'com.englishranch.daily'
         minSdk 23
         targetSdk 35
-        versionCode 6
-        versionName '1.2.2'
+        versionCode 7
+        versionName '1.3'
     }
     // For personal internal testing only. Keep the same private key for every APK.
     // CI refuses to build without this configuration (see workflow).
