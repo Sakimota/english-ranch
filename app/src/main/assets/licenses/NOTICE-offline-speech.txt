@@ -1,0 +1,22 @@
+English Ranch integrates the following separately developed open-source components:
+
+Vosk Android API / recognition engine, version 0.3.75
+https://github.com/alphacep/vosk-api
+https://central.sonatype.com/artifact/com.alphacephei/vosk-android/0.3.75
+License: Apache License, Version 2.0.
+
+Vosk English model for Android, version 0.3.75
+https://central.sonatype.com/artifact/com.alphacephei/vosk-model-en/0.3.75
+https://alphacephei.com/vosk/models
+https://github.com/alphacep/vosk-android-demo
+The bundled small English recognition model is distributed under Apache License, Version 2.0.
+
+Java Native Access (JNA), version 5.18.1
+https://github.com/java-native-access/jna
+https://central.sonatype.com/artifact/net.java.dev.jna/jna/5.18.1
+Distributed under the project's dual licensing terms (Apache License, Version 2.0
+or GNU LGPL 2.1); this distribution uses the Apache License option.
+
+See Apache-2.0.txt for the full license text.
+Recognition components are resolved from Maven Central during the build.
+Existing upstream licenses and notices in their artifacts are not modified.

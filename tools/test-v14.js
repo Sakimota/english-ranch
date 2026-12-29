@@ -22,6 +22,6 @@ const up=M.init(M.parseBackup(JSON.stringify(old),B),'2026-12-29');A.equal(up.ru
 const original=M.newState('2026-12-29'),snapshot=JSON.stringify(original),dev=D.create(original);D.setFlag(dev,'free',true);ok(D.act(dev,M.buy,['dogFood',3]));A.equal(dev.state.gold,0);A.equal(dev.state.items.dogFood,3);D.dogTestFood(dev,0);ok(D.act(dev,M.feedDog,[]));D.dogTestLevel(dev,3);D.setDogHour(dev,21);no(D.dogTestVoice(dev,'sit'));D.setDogHour(dev,20);ok(D.dogTestVoice(dev,'sit'));A.equal(dev.state.dog.command,'sit');D.nextDay(dev);A.equal(dev.state.rice,3);A.equal(JSON.stringify(original),snapshot);
 let track={},lay=W.layout(dev.state);D.setDogHour(dev,12);let pos=W.dogPosition(dev.state,0,lay,12,track);for(let t=.05;t<8;t+=.05)pos=W.dogPosition(dev.state,t,lay,12,track);
 ok(M.commandDog(dev.state,'stay',12));let q=W.dogPosition(dev.state,8,lay,12,track),r=W.dogPosition(dev.state,10,lay,12,track);A.equal(q.x,r.x);A.equal(q.y,r.y);
-for(let t=10;t<80;t+=.05)r=W.dogPosition(dev.state,t,lay,21,track);A.equal(r.mode,'sleep');A.ok(Math.abs(r.x-24)<1&&Math.abs(r.y-142)<1);
+for(let t=10;t<150;t+=.05)r=W.dogPosition(dev.state,t,lay,21,track);A.equal(r.mode,'sleep');A.ok(Math.abs(r.x-24)<1&&Math.abs(r.y-142)<1);
 for(const key of ['dog','dogFood','dogHouse','dogSit'])A.ok(fs.statSync(__dirname+'/../app/src/main/assets/illustrations/'+key+'.jpg').size>1000);
 console.log('PASS: starter dog, naming, one-gold three-day feeding, hunger & affection, daily reward cap, four commands, sleep boundary, old backup migration, safe path and isolated developer tests.');

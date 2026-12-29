@@ -1,13 +1,13 @@
 plugins { id 'com.android.application' }
 android {
     namespace 'com.englishranch.daily'
-    compileSdk 35
+    compileSdk 36
     defaultConfig {
         applicationId 'com.englishranch.daily'
         minSdk 23
         targetSdk 35
-        versionCode 8
-        versionName '1.4'
+        versionCode 9
+        versionName '1.4.1'
     }
     // For personal internal testing only. Keep the same private key for every APK.
     // CI refuses to build without this configuration (see workflow).
@@ -28,4 +28,13 @@ android {
             }
         }
     }
+}
+
+
+dependencies {
+    // Pin official AARs. The model AAR contributes assets/model-en-us directly to APK.
+    implementation 'com.alphacephei:vosk-android:0.3.75@aar'
+    implementation 'net.java.dev.jna:jna:5.18.1@aar'
+    implementation 'com.alphacephei:vosk-model-en:0.3.75@aar'
+    testImplementation 'junit:junit:4.13.2'
 }

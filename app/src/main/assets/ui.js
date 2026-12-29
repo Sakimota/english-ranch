@@ -204,18 +204,18 @@ function cancelDogSpeech(){
  try{window.FarmBridge?.cancelDogSpeech(req)}catch(_){}
  adjustMusic();
 }
-function startDogSpeech(offline,feedback){
+function startDogSpeech(feedback){
  if(dogListening)return;
  if(M.dogSleeping(dogHour())){feedback.textContent='小狗睡着啦，明早08:00再来练习。';return;}
  if(!state.dog.foodDays){feedback.textContent='小狗肚子饿了，喂食后再来玩吧。';return;}
- if(!window.FarmBridge||typeof FarmBridge.listenDog!=='function'){feedback.textContent='该设备当前无法启动安卓语音识别，请使用手动指令。';return;}
+ if(!window.FarmBridge||typeof FarmBridge.listenDog!=='function'){feedback.textContent='当前不是含内置识别模块的安卓APK，请使用手动指令。';return;}
  stopAudio();const id=String(Date.now())+String(++dogSpeechCounter%1000).padStart(3,'0');
- dogListening={id,feedback,save:state};feedback.textContent='正在启动英语语音识别…';adjustMusic();
- try{FarmBridge.listenDog(id,offline)}catch(_){dogListening=null;adjustMusic();feedback.textContent='启动失败，请尝试手动指令。';}
+ dogListening={id,feedback,save:state};feedback.textContent='正在准备内置离线识别…';adjustMusic();
+ try{FarmBridge.listenDog(id)}catch(_){dogListening=null;adjustMusic();feedback.textContent='启动失败，请尝试手动指令。';}
 }
 window.ranchDogSpeech=(id,status,msg,raw)=>{
  const session=dogListening;if(!session||session.id!==id||session.save!==state||$('modal').hidden)return;
- if(status==='listening'||status==='processing'){session.feedback.textContent=msg;return;}
+ if(status==='loading'||status==='listening'||status==='processing'){session.feedback.textContent=msg;return;}
  dogListening=null;adjustMusic();
  if(status!=='result'){session.feedback.textContent=msg;return;}
  let candidates=[];try{candidates=JSON.parse(raw)}catch(_){}
@@ -236,12 +236,11 @@ function openDog(message=''){
  if(!d.foodDays)body.append(E('p','sheet-note',M.dogName(state)+'饿啦，不愿意玩耍。喂食后会恢复活力。'));
  const feed=E('div','dog-actions');feed.append(button('购买狗粮 · 1金币',()=>{if(act(M.buy,['dogFood',1]).ok)openDog('狗粮已放入仓库。')},'outline',!canGold(1)),button(d.foodDays?'狗粮充足':'喂食 1袋 · 3天',()=>{if(act(M.feedDog,[]).ok)openDog()},'primary',!!d.foodDays||!state.items.dogFood));body.append(feed);
  body.append(button(sleep?'小狗正在睡觉':d.petDay===state.lastDay?'再摸摸小狗':'摸摸小狗 · 好感 +1',()=>{if(act(M.petDog,[dogHour()]).ok)openDog()},'primary wide',sleep||!d.foodDays));
- body.append(E('h3','world-list-title','英语语音指令'),E('p','sheet-note','选择本地麦克风后朗读下方任一句英语。每日首次正确识别可增加1点好感。'));
+ body.append(E('h3','world-list-title','英语语音指令'),E('p','sheet-note','点击麦克风后朗读下方任一句英语。识别在本机进行，无需联网或系统语音服务。每日首次正确识别可增加1点好感。'));
  const cmd=E('div','dog-command-grid');for(const [phrase,v] of Object.entries(M.DOG_COMMANDS)){let e=E('div','dog-command');e.append(E('b','',phrase),E('small','',v.label));cmd.append(e)}body.append(cmd);
  const feedback=E('p','dog-speech-feedback',message||'点击麦克风开始说话。');feedback.setAttribute('role','status');body.append(feedback);
- body.append(button('🎙 本地英语语音识别',()=>startDogSpeech(true,feedback),'primary wide',sleep||!d.foodDays),button('停止语音识别',()=>{cancelDogSpeech();feedback.textContent='已停止。';},'outline wide'));
- const net=E('div','dog-network');net.append(E('p','sheet-note','本地识别不可用？系统语音服务可能联网处理录音，需家长选择。游戏本身不保存或上传录音。'));
- net.append(button('家长选择系统语音服务',()=>{if(dogListening)return;net.replaceChildren(E('p','sheet-note','确认允许手机的系统识别服务处理本次语音，服务可能联网。'),button('同意本次系统识别',()=>startDogSpeech(false,feedback),'primary wide'),button('取消',()=>openDog(),'outline wide'));},'outline wide',sleep||!d.foodDays));body.append(net);
+ body.append(button('🎙 开始离线语音指令',()=>startDogSpeech(feedback),'primary wide',sleep||!d.foodDays),button('停止语音识别',()=>{cancelDogSpeech();feedback.textContent='已停止。';},'outline wide'));
+ body.append(E('p','sheet-note','首次使用可能需要加载模型。仅点击麦克风后录音，离线识别，不保存录音。'));
  body.append(E('p','sheet-note','手动指令（用于无需麦克风的互动，不计英语识别好感）'));
  const manual=E('div','dog-command-grid');for(const [phrase,v] of Object.entries(M.DOG_COMMANDS))manual.append(button(v.label,()=>{if(act(M.commandDog,[phrase,dogHour(),false]).ok)openDog()},'outline',sleep||!d.foodDays&&v.action!=='home'));body.append(manual);
  body.append(E('p','sheet-note','每天00:00结算前一日寻回的米粒。狗粮每个自然日消耗1天；饥饿每天降低2点好感，不会离开牧场；21:00回狗屋，08:00起床。'));

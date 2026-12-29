@@ -14,11 +14,6 @@ import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
-import android.speech.RecognitionListener;
-import android.speech.RecognizerIntent;
-import android.speech.SpeechRecognizer;
 import java.util.ArrayList;
 import org.json.JSONArray;
 import android.view.View;
@@ -34,12 +29,9 @@ import android.webkit.WebResourceRequest;
 public class MainActivity extends Activity {
     private WebView web;
     private static final int REQUEST_NOTIFY = 17, REQUEST_DOG_MIC = 18;
-    private SpeechRecognizer dogRecognizer;
+    private OfflineDogSpeech dogEngine;
     private String dogRequest;
-    private boolean dogOffline;
     private boolean dogPermissionPending;
-    private final Handler speechHandler = new Handler(Looper.getMainLooper());
-    private Runnable speechDeadline;
     private static final int EXPORT_BACKUP = 41, IMPORT_BACKUP = 42;
     private static final int MAX_BACKUP = 512 * 1024;
     private String pendingBackup;
@@ -75,6 +67,13 @@ public class MainActivity extends Activity {
             });
         }
         setContentView(root);
+        dogEngine=new OfflineDogSpeech(this,(request,status,message,phrase)->{
+            if(!request.equals(dogRequest))return;
+            ArrayList<String> result=null;
+            if(phrase!=null){result=new ArrayList<>();result.add(phrase);}
+            if("result".equals(status)||"error".equals(status))finishDogRecognition(status,message,result);
+            else sendDogSpeech(request,status,message,result);
+        });
         web.loadUrl("file:///android_asset/index.html");
         CareReminder.schedule(this);
     }
@@ -103,23 +102,17 @@ public class MainActivity extends Activity {
             }catch(Exception e){return 3;}
         }
 
-        // One foreground, explicitly requested English command at a time.
-        @JavascriptInterface public void listenDog(String request, boolean offlineOnly) {
+        // Offline command recognition is integrated into the APK (no system service).
+        @JavascriptInterface public void listenDog(String request) {
             if(request==null||!request.matches("[0-9]{1,16}"))return;
             runOnUiThread(()->{
                 cancelDogRecognition(false);
-                dogRequest=request;dogOffline=offlineOnly;
+                dogRequest=request;
                 try{
-                if(offlineOnly&&(Build.VERSION.SDK_INT<31||!SpeechRecognizer.isOnDeviceRecognitionAvailable(MainActivity.this))){
-                    finishDogRecognition("error","此手机没有可用的本地英语识别服务。可由家长选择系统识别，或用手动指令。",null);return;
-                }
-                if(!offlineOnly&&!SpeechRecognizer.isRecognitionAvailable(MainActivity.this)){
-                    finishDogRecognition("error","此手机未安装可用的系统语音识别服务。请使用手动指令。",null);return;
-                }
-                if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){
-                    dogPermissionPending=true;
-                    requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},REQUEST_DOG_MIC);
-                }else beginDogRecognition();
+                    if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){
+                        dogPermissionPending=true;
+                        requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},REQUEST_DOG_MIC);
+                    }else beginDogRecognition();
                 }catch(Exception e){finishDogRecognition("error","语音识别暂不可用，请使用手动指令。",null);}
             });
         }
@@ -164,60 +157,21 @@ public class MainActivity extends Activity {
         String json=result.toString();
         web.evaluateJavascript("window.ranchDogSpeech && window.ranchDogSpeech("+jsQuote(req)+","+jsQuote(status)+","+jsQuote(message)+","+jsQuote(json)+")",null);
     }
-    private void clearDogRecognizer(){
-        if(speechDeadline!=null){speechHandler.removeCallbacks(speechDeadline);speechDeadline=null;}
-        SpeechRecognizer r=dogRecognizer;dogRecognizer=null;
-        if(r!=null){try{r.cancel();}catch(Exception ignored){}try{r.destroy();}catch(Exception ignored){}}
-    }
     private void cancelDogRecognition(boolean report){
-        String old=dogRequest;dogRequest=null;dogPermissionPending=false;clearDogRecognizer();
+        String old=dogRequest;dogRequest=null;dogPermissionPending=false;
+        if(dogEngine!=null)dogEngine.cancel();
         if(report)sendDogSpeech(old,"error","语音识别已取消，请重新点击麦克风。",null);
     }
-    private void finishDogRecognition(String status,String msg,ArrayList<String> alternatives){
-        String req=dogRequest;dogRequest=null;dogPermissionPending=false;clearDogRecognizer();
-        sendDogSpeech(req,status,msg,alternatives);
+    private void finishDogRecognition(String status,String message,ArrayList<String> alternatives){
+        String req=dogRequest;dogRequest=null;dogPermissionPending=false;
+        if(dogEngine!=null)dogEngine.cancel();
+        sendDogSpeech(req,status,message,alternatives);
     }
     private void beginDogRecognition(){
         if(dogRequest==null||isFinishing())return;
-        final String req=dogRequest;
         dogPermissionPending=false;
-        try{
-            dogRecognizer=dogOffline&&Build.VERSION.SDK_INT>=31
-                ?SpeechRecognizer.createOnDeviceSpeechRecognizer(this):SpeechRecognizer.createSpeechRecognizer(this);
-            final SpeechRecognizer current=dogRecognizer;
-            dogRecognizer.setRecognitionListener(new RecognitionListener(){
-                private boolean active(){return current==dogRecognizer&&req.equals(dogRequest);}
-                public void onReadyForSpeech(Bundle b){if(active()){sendDogSpeech(req,"listening","正在聆听，请说出英文指令。",null);}}
-                public void onBeginningOfSpeech(){}
-                public void onRmsChanged(float rms){}
-                public void onBufferReceived(byte[] buffer){}
-                public void onEndOfSpeech(){if(active())sendDogSpeech(req,"processing","正在识别…",null);}
-                public void onError(int error){
-                    if(!active())return;
-                    String m=error==SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS?"请在手机设置中允许麦克风权限。":
-                        error==SpeechRecognizer.ERROR_NO_MATCH||error==SpeechRecognizer.ERROR_SPEECH_TIMEOUT?"没有听清，请再试一次。":
-                        error==SpeechRecognizer.ERROR_NETWORK||error==SpeechRecognizer.ERROR_NETWORK_TIMEOUT?"系统识别网络不可用，请尝试本地识别或手动指令。":
-                        "识别服务暂不可用，可能未安装英语识别资源。请重试或选择手动指令。";
-                    finishDogRecognition("error",m,null);
-                }
-                public void onResults(Bundle results){
-                    if(!active())return;
-                    ArrayList<String> list=results==null?null:results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-                    finishDogRecognition("result","识别完成",list);
-                }
-                public void onPartialResults(Bundle partial){}
-                public void onEvent(int eventType,Bundle params){}
-            });
-            Intent intent=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
-            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE,"en-US");
-            intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS,false);
-            intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,5);
-            if(dogOffline)intent.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,true);
-            speechDeadline=()->{if(current==dogRecognizer&&req.equals(dogRequest))finishDogRecognition("error","识别超时，请再说一次。",null);};
-            speechHandler.postDelayed(speechDeadline,12000);
-            dogRecognizer.startListening(intent);
-        }catch(Exception error){finishDogRecognition("error","未能开启英语识别。请确认本机支持英语语音识别。",null);}
+        if(dogEngine==null){finishDogRecognition("error","离线识别引擎尚未准备好。",null);return;}
+        dogEngine.start(dogRequest);
     }
     @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] grants){
         super.onRequestPermissionsResult(requestCode,permissions,grants);
@@ -258,7 +212,8 @@ public class MainActivity extends Activity {
             }catch(Exception e){reportBackup(false,request==EXPORT_BACKUP?"导出失败，请重新选择保存位置":"无法读取存档文件");}
         }).start();
     }
-    @Override protected void onPause(){if(!dogPermissionPending)cancelDogRecognition(true);if(web!=null){web.evaluateJavascript("window.ranchAppPause && window.ranchAppPause()",null);web.onPause();}super.onPause();}
+    @Override protected void onPause(){if(!dogPermissionPending){cancelDogRecognition(true);if(dogEngine!=null)dogEngine.releaseWhenIdle();}if(web!=null){web.evaluateJavascript("window.ranchAppPause && window.ranchAppPause()",null);web.onPause();}super.onPause();}
+    @Override protected void onStop(){cancelDogRecognition(true);if(dogEngine!=null)dogEngine.releaseWhenIdle();super.onStop();}
     @Override protected void onResume(){super.onResume();if(web!=null){web.onResume();web.evaluateJavascript("window.ranchAppResume && window.ranchAppResume()",null);}}
     @Override public void onBackPressed() {
         if(web==null){ super.onBackPressed(); return; }
@@ -267,5 +222,5 @@ public class MainActivity extends Activity {
     private void goBackOrExit(){
         if(web!=null && web.canGoBack()) web.goBack(); else super.onBackPressed();
     }
-    @Override protected void onDestroy(){ cancelDogRecognition(false);if(web!=null){web.removeJavascriptInterface("FarmBridge");web.destroy();web=null;}super.onDestroy();}
+    @Override protected void onDestroy(){ cancelDogRecognition(false);if(dogEngine!=null){dogEngine.destroy();dogEngine=null;}if(web!=null){web.removeJavascriptInterface("FarmBridge");web.destroy();web=null;}super.onDestroy();}
 }

@@ -56,27 +56,45 @@ function dogHouse(c,x,y){
  R(c,x+8,y+9,9,9,'#644332');R(c,x+10,y+10,5,8,'#3e352b');
  R(c,x+25,y+16,7,3,'#667d58');R(c,x+26,y+16,5,1,'#a4b7a0');
 }
-function dogSprite(c,x,y,mode,t,flip=false){
- const rest=mode==='sit'||mode==='home'||mode==='hungry'||mode==='sleep',sleep=mode==='sleep';
- const bob=!rest&&mode!=='stay'&&Math.sin(t*8)>0?1:0;
- const standing=['..t.........oooo......','..tt.......obbbbbo....','...tt.....obbbbbbo....','....tt....obbbcbbo....','.....tt...oebcccco....','.....ooooooebccccooo..','....obbbbbbeccccccno..','...obbbbbbbegcccco....','...obbbbbbbggccco.....','...obbbbccccccco......','....obbbcccccco.......','.....ooooooooco.......','.....oo...oo.oo.......','.....oo...oo.oo.......','.....cc...cc.cc.......'];
- const sitting=['.......oooo....','......obbbbbo..','.....obbbbbbo..','.....obbbcbbo..','.....oebccccooo','.....oebccccno.','....oobegccco..','...obbbggcco...','..obbbbcccco...','..obbbccccco...','.tobbbccccoo...','..oooooooocoo..','...cc....ccc...'];
- const colors={o:'#71513b',b:'#c99055',c:'#f4ddaf',t:'#b77e45',g:'#72936a',e:'#987044',n:'#45372b'};
- if(sleep){R(c,x-5,y-4,10,4,'#b98755');R(c,x-4,y-4,8,2,'#e5b77e');R(c,x+1,y-3,1,1,'#654b3d');return;}
- shadow(c,x-9,y+1,20,4);const rows=rest?sitting:standing,ww=rest?15:22;
- px(c,x-ww/2,y-rows.length-bob,rows,colors,1,flip);
- R(c,x+(flip?-4:4),y-rows.length+3-bob,1,1,'#403326');
+// Three contact-grounded gait poses. Body height stays constant; only paws and tail
+// change. No detached ellipse or dark rectangle is drawn under the puppy.
+const DOG_BODY=['..t.........oooo......','..tt.......obbbbbo....','...tt.....obbbbbbo....','....tt....obbbcbbo....','.....tt...oebcccco....','.....ooooooebccccooo..','....obbbbbbeccccccno..','...obbbbbbbegcccco....','...obbbbbbbggccco.....','...obbbbccccccco......','....obbbcccccco.......','.....ooooooooco.......'];
+const DOG_WALK_FRAMES=[
+ [...DOG_BODY,'....oo...oo..oo.......','...oo.....oo.oo.......','...cc........cc.......'],
+ [...DOG_BODY,'.....oo...oo.oo.......','.....oo...oo.oo.......','.....cc...cc.cc.......'],
+ [...DOG_BODY,'.....oo...oo..oo......','......oo.oo....oo.....','......cc.cc....cc.....']
+];
+DOG_WALK_FRAMES[0][0]='.tt.........oooo......';DOG_WALK_FRAMES[2][0]='...t........oooo......';
+const DOG_SIT=['.......oooo....','......obbbbbo..','.....obbbbbbo..','.....obbbcbbo..','.....oebccccooo','.....oebccccno.','....oobegccco..','...obbbggcco...','..obbbbcccco...','..obbbccccco...','.tobbbccccoo...','..oooooooocoo..','...cc....ccc...'];
+const DOG_COLORS={o:'#71513b',b:'#c99055',c:'#f4ddaf',t:'#b77e45',g:'#72936a',e:'#987044',n:'#45372b'};
+function dogSprite(c,x,y,mode,walkFrame=1,flip=false){
+ const rest=mode==='sit'||mode==='home'||mode==='hungry'||mode==='sleep';
+ if(mode==='sleep'){R(c,x-5,y-4,10,4,'#b98755');R(c,x-4,y-4,8,2,'#e5b77e');R(c,x+1,y-3,1,1,'#654b3d');return;}
+ const frame=mode==='roam'?Math.max(0,Math.min(2,Math.floor(walkFrame))):1;
+ const rows=rest?DOG_SIT:DOG_WALK_FRAMES[frame],ww=rest?15:22;
+ // Paws terminate directly on the ground contact line, including standing/sitting.
+ px(c,x-ww/2,y-rows.length,rows,DOG_COLORS,1,flip);
+ R(c,x+(flip?-4:4),y-rows.length+3,1,1,'#403326');
 }
-const DOG_HOME={x:24,y:142};
+const DOG_HOME={x:24,y:142},DOG_SPEED=12.5,DOG_STEP=3;
 function dogPosition(s,t,lay,hour,track){
  const mode=M.dogMode(s,hour),atHome=['home','hungry','sleep'].includes(mode);
  const roadY=117,route=[[24,roadY],[60,roadY],[96,roadY],[138,roadY],[160,roadY],[160,lay.height-43],[160,roadY],[138,roadY],[96,roadY],[60,roadY]];
- if(!track){if(atHome)return {...DOG_HOME,mode,flip:false};const a=route[Math.floor(t/4)%route.length],b=route[(Math.floor(t/4)+1)%route.length],f=(t%4)/4;return {x:a[0]+(b[0]-a[0])*f,y:a[1]+(b[1]-a[1])*f,mode,flip:b[0]<a[0]};}
- if(track.x===undefined){Object.assign(track,atHome?DOG_HOME:{x:46,y:roadY},{i:1,mode,t,flip:false});}
+ if(!track){
+  if(atHome)return {...DOG_HOME,mode,flip:false,walkFrame:1,walking:false};
+  if(mode!=='roam')return {x:46,y:roadY,mode,flip:false,walkFrame:1,walking:false};
+  // Static previews use the same speed as the stateful game, independent of segment length.
+  const lengths=route.map((a,i)=>{let b=route[(i+1)%route.length];return Math.hypot(b[0]-a[0],b[1]-a[1]);});
+  let distance=Math.max(0,t)*DOG_SPEED,length=lengths.reduce((a,b)=>a+b,0),d=distance%length,i=0;
+  while(d>=lengths[i]&&i<lengths.length-1){d-=lengths[i];i++;}
+  const a=route[i],b=route[(i+1)%route.length],f=d/lengths[i];return {x:a[0]+(b[0]-a[0])*f,y:a[1]+(b[1]-a[1])*f,mode,flip:b[0]<a[0],walkFrame:Math.floor(distance/DOG_STEP)%3,walking:true};
+ }
+ if(track.x===undefined){Object.assign(track,atHome?DOG_HOME:{x:46,y:roadY},{i:1,mode,t,flip:false,travel:0});}
  let dt=Math.max(0,Math.min(.15,t-track.t));track.t=t;
+ track.y=Math.min(track.y,lay.height-18);
  if(mode!==track.mode&&mode==='roam'){track.i=track.x>=145?6:track.x>100?8:0;}
  track.mode=mode;
- let target;
+ let target,walking=false;
  if(atHome){
   if(Math.abs(track.x-DOG_HOME.x)<1)target=[DOG_HOME.x,DOG_HOME.y];
   else if(track.y>roadY+1)target=[track.x,roadY];
@@ -84,13 +102,12 @@ function dogPosition(s,t,lay,hour,track){
  }else if(mode==='roam'){
   if(track.y>roadY+1&&track.x<100)target=[track.x,roadY];else target=route[track.i%route.length];
  }
- if(target){const dx=target[0]-track.x,dy=target[1]-track.y,dist=Math.hypot(dx,dy),step=Math.min(dist,dt*25);if(Math.abs(dx)>.1)track.flip=dx<0;
-  if(dist>.01){track.x+=step*dx/dist;track.y+=step*dy/dist;}
+ if(target){const dx=target[0]-track.x,dy=target[1]-track.y,dist=Math.hypot(dx,dy),step=Math.min(dist,dt*DOG_SPEED);if(Math.abs(dx)>.1)track.flip=dx<0;
+  if(dist>.01&&step>0){track.x+=step*dx/dist;track.y+=step*dy/dist;track.travel=(track.travel||0)+step;walking=true;}
   if(dist<=step+.01&&mode==='roam'&&target===route[track.i%route.length])track.i=(track.i+1)%route.length;
  }
- // Return home along the central road; do not render a sleeping pose until indoors.
  const home=Math.hypot(track.x-DOG_HOME.x,track.y-DOG_HOME.y)<1;
- return {x:track.x,y:track.y,mode:atHome&&!home?'roam':mode,flip:track.flip,returning:atHome&&!home};
+ return {x:track.x,y:track.y,mode:atHome&&!home?'roam':mode,flip:track.flip,returning:atHome&&!home,walkFrame:walking?Math.floor((track.travel||0)/DOG_STEP)%3:1,walking};
 }
 function egg(c,x,y){R(c,x-3,y+2,8,3,'#b19863');R(c,x-2,y-2,6,5,'#7e6549');R(c,x-1,y-4,4,7,'#f6e5bb');R(c,x-1,y-3,2,3,'#fff5de')}
 function seedling(c,x,y,t){let sw=Math.round(Math.sin(t*2+x)*.5);R(c,x,y-6,1,7,'#477f46');R(c,x-4+sw,y-5,4,2,'#669c50');R(c,x-3+sw,y-7,3,2,'#96b85b');R(c,x+1+sw,y-7,4,3,'#568d47');R(c,x+1,y-8,2,2,'#a8c36b')}
@@ -271,7 +288,7 @@ function draw(ctx,s,t,view,camera,effects=[],night=(new Date().getHours()<8||new
  // The puppy follows only the safe walkway network. Warm doghouse near the farmhouse.
  const dp=s.dog?dogPosition(s,t,l,dogHour,dogTrack):null;
  if(dp&&visible(dp.y-18,25)){
-  dogSprite(ctx,dp.x,dp.y,dp.mode,t,dp.flip);if(dp.mode==='sleep'){label(ctx,'Zz',dp.x,dp.y-28,'#6d7898','#f2edda');}
+  dogSprite(ctx,dp.x,dp.y,dp.mode,dp.walkFrame,dp.flip);if(dp.mode==='sleep'){label(ctx,'Zz',dp.x,dp.y-28,'#6d7898','#f2edda');}
   else if(dp.mode==='hungry'){bubble(ctx,dp.x,dp.y-22,'feed',t);}
   hits.push({type:'dog',x:dp.x-12,y:dp.y-19,w:25,h:24});
  }
@@ -337,5 +354,5 @@ function mount(canvas,onSelect,nightMode=()=>M.isNight(),dogHour=()=>new Date().
  function setPlacement(key){placement=key||null;if(state){lastWorld=layout(state,placement).height;fit();restrict();renderAt(performance.now());}}
  return {setState,setActive,zoom,focusArea,setPlacement,overview(){fit();renderAt(performance.now())},flash(id,kind){if(id!=null)effects.push({id,kind,start:performance.now()/1000})},getFrame:()=>frame};
 }
-const api={dogPosition,layout,draw,hitAt,henPos,cowPos,icon,mount};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.RanchWorld=api;
+const api={DOG_SPEED,DOG_WALK_FRAMES,dogSprite,dogPosition,layout,draw,hitAt,henPos,cowPos,icon,mount};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.RanchWorld=api;
 })(typeof window!=='undefined'?window:globalThis);
