@@ -23,7 +23,7 @@ import java.util.concurrent.Executors;
 final class OfflineDogSpeech {
     private static final int RATE = 16000, LISTEN_MS = 9000;
     private static final String ASSETS = "model-en-us";
-    private static final String MODEL_DIR = "dog-vosk-en-0.3.75";
+    private static final String MODEL_DIR = "dog-vosk-small-en-us-0.15";
     interface Listener { void status(String id, String status, String message, String phrase); }
     private final Context context;
     private final Listener listener;
@@ -96,10 +96,19 @@ final class OfflineDogSpeech {
         }
     }
     private static boolean complete(File root){
-        return new File(root,"am/final.mdl").length()>1000000L &&
-                new File(root,"conf/mfcc.conf").isFile() &&
-                new File(root,"graph/HCLr.fst").length()>0 &&
-                new File(root,"graph/Gr.fst").length()>0 &&
+        return new File(root,"am/final.mdl").length()>=10000000L &&
+                new File(root,"conf/mfcc.conf").length()>=50 &&
+                new File(root,"conf/model.conf").length()>=100 &&
+                new File(root,"graph/HCLr.fst").length()>=10000000L &&
+                new File(root,"graph/Gr.fst").length()>=10000000L &&
+                new File(root,"graph/disambig_tid.int").length()>=10 &&
+                new File(root,"graph/phones/word_boundary.int").length()>=100 &&
+                new File(root,"ivector/final.dubm").length()>=100000 &&
+                new File(root,"ivector/final.ie").length()>=1000000 &&
+                new File(root,"ivector/final.mat").length()>=10000 &&
+                new File(root,"ivector/global_cmvn.stats").length()>=100 &&
+                new File(root,"ivector/online_cmvn.conf").length()>=20 &&
+                new File(root,"ivector/splice.conf").length()>=10 &&
                 new File(root,"uuid").isFile();
     }
     private File modelPath() throws IOException {
