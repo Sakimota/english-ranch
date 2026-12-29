@@ -1,1 +1,39 @@
-plugins { id 'com.android.application' version '8.10.1' apply false }
+plugins { id 'com.android.application' }
+android {
+    namespace 'com.englishranch.daily'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'com.englishranch.daily'
+        minSdk 23
+        targetSdk 35
+        versionCode 9
+        versionName '1.4.1'
+    }
+    // For personal internal testing only. Keep the same private key for every APK.
+    // CI refuses to build without this configuration (see workflow).
+    signingConfigs {
+        if (System.getenv('RANCH_KEYSTORE_PATH')) {
+            stableDebug {
+                storeFile file(System.getenv('RANCH_KEYSTORE_PATH'))
+                storePassword System.getenv('RANCH_STORE_PASSWORD')
+                keyAlias (System.getenv('RANCH_KEY_ALIAS') ?: 'englishranch')
+                keyPassword (System.getenv('RANCH_KEY_PASSWORD') ?: System.getenv('RANCH_STORE_PASSWORD'))
+            }
+        }
+    }
+    buildTypes {
+        debug {
+            if (System.getenv('RANCH_KEYSTORE_PATH')) {
+                signingConfig signingConfigs.stableDebug
+            }
+        }
+    }
+}
+
+
+dependencies {
+    // Pin official engine and JNA AARs. The full model is staged by tools/prepare-offline-model.py.
+    implementation 'com.alphacephei:vosk-android:0.3.75@aar'
+    implementation 'net.java.dev.jna:jna:5.18.1@aar'
+    testImplementation 'junit:junit:4.13.2'
+}
