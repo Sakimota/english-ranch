@@ -8,8 +8,8 @@ const FLAGS={free:['免成本购买','资源兑换、设施扩建、动物购买
  animals:['动物立即产出','当前动物和以后新增或喂养的动物立即可收获；养鱼后立即成熟'],
  learning:['快速学习','学习页显示直接完成当前单词按钮，正常记入测试学习进度']};
 const copy=s=>JSON.parse(JSON.stringify(s));
-function create(real){return {state:copy(real),flags:Object.fromEntries(Object.keys(FLAGS).map(k=>[k,false])),phase:'auto'};}
-function fillSupplies(s){for(const [k,v] of Object.entries(M.RES))if(v.cost)s.items[k]=Math.max(s.items[k]||0,99);}
+function create(real){return {state:copy(real),flags:Object.fromEntries(Object.keys(FLAGS).map(k=>[k,false])),phase:'auto',dogHour:null};}
+function fillSupplies(s){for(const [k,v] of Object.entries(M.RES))if(v.cost||v.goldCost)s.items[k]=Math.max(s.items[k]||0,99);}
 function cropsReady(s){for(const p of s.plots)if(p.crop)p.growth=M.cropTarget(p);}
 function animalReady(s){for(const h of s.hens)h.eggs=Math.max(1,h.eggs);for(const c of s.cows)c.milk=Math.max(1,c.milk);for(const f of M.fishList(s))f.growth=3;}
 function setFlag(d,k,v){if(!Object.prototype.hasOwnProperty.call(FLAGS,k))return false;d.flags[k]=!!v;
@@ -19,7 +19,8 @@ function setFlag(d,k,v){if(!Object.prototype.hasOwnProperty.call(FLAGS,k))return
 function act(d,fn,args){
  const s=d.state,key=args[0];let grant=null;
  if(d.flags.free){
-  if(fn===M.buy&&M.RES[key]?.cost)grant={wallet:'rice',cost:M.RES[key].cost*(args[1]??1)};
+  if(fn===M.buy&&M.RES[key]?.goldCost)grant={wallet:'gold',cost:M.RES[key].goldCost*(args[1]??1)};
+  else if(fn===M.buy&&M.RES[key]?.cost)grant={wallet:'rice',cost:M.RES[key].cost*(args[1]??1)};
   else if(fn===M.expand&&M.EXPANSION[key]){
    if(key==='cow' && !s.barns.length){const old=s.gold;s.gold=Math.max(old,M.EXPANSION.barn.cost);M.expand(s,'barn');s.gold=old;}
    grant={wallet:'gold',cost:M.EXPANSION[key].cost};
@@ -59,8 +60,13 @@ function merchantQuiz(d){const o=merchantWeekend(d);if(!o||M.merchantQuizDone(o)
 function merchantOrder(d){return M.outstandingOrders(d.state)[0]||null;}
 function merchantFill(d){const o=merchantOrder(d);if(!o)return {ok:false,text:'请先与商人对话并接受订单'};for(const [k,n] of Object.entries(o.items))d.state.items[k]=Math.max(n,d.state.items[k]||0);return {ok:true,text:'测试订单已备齐'};}
 function merchantDelivery(d){const o=merchantOrder(d);if(!o)return {ok:false,text:'请先接受订单'};if(d.state.lastDay<o.deliveryStart)M.advance(d.state,o.deliveryStart);return {ok:true,text:'已跳转至交货周末'};}
-function setPhase(d,mode){if(['auto','day','night'].includes(mode))d.phase=mode;}
+function setPhase(d,mode){if(['auto','day','night'].includes(mode)){d.phase=mode;d.dogHour=null;}}
 function isNight(d,date=new Date()){return d?.phase==='night'?true:d?.phase==='day'?false:M.isNight(date);}
-const api={merchantWeekend,merchantQuiz,merchantFill,merchantDelivery,FLAGS,create,setFlag,act,nextDay,learnOne,learnAll,wrongOne,unlockCatalog,unlockDecor,setPhase,isNight,cropsReady,animalReady};
+function setDogHour(d,hour){d.dogHour=hour===null?null:Math.max(0,Math.min(23,Number(hour)||0));}
+function dogHour(d,date=new Date()){return d?.dogHour??(d?.phase==='night'?22:d?.phase==='day'?12:date.getHours());}
+function dogTestFood(d,days){d.state.dog.foodDays=Math.max(0,Math.min(3,Number(days)||0));}
+function dogTestLevel(d,level){d.state.dog.affinity=M.DOG_LEVELS[Math.max(0,Math.min(3,Number(level)||0))];}
+function dogTestVoice(d,phrase){return M.commandDog(d.state,phrase,dogHour(d),true);}
+const api={setDogHour,dogHour,dogTestFood,dogTestLevel,dogTestVoice,merchantWeekend,merchantQuiz,merchantFill,merchantDelivery,FLAGS,create,setFlag,act,nextDay,learnOne,learnAll,wrongOne,unlockCatalog,unlockDecor,setPhase,isNight,cropsReady,animalReady};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.RanchDev=api;
 })(typeof window!=='undefined'?window:globalThis);

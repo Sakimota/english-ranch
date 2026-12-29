@@ -5,7 +5,7 @@ const R='rice',G='gold';
 const RES={
  cornSeed:{name:'玉米种子',cost:2,art:12},tomatoSeed:{name:'番茄种子',cost:2,art:13},appleSeed:{name:'苹果种子',cost:3,art:'appleSeed'},
  water:{name:'一壶水',cost:1,art:14},chickenFeed:{name:'鸡饲料',cost:2,art:'chickenFeed'},cowFeed:{name:'牛饲料',cost:3,art:'cowFeed'},
- fry:{name:'鱼苗',cost:3,art:10},fishFeed:{name:'鱼饲料',cost:2,art:'fishFeed'},
+ dogFood:{name:'狗粮',goldCost:1,art:'dogFood'},fry:{name:'鱼苗',cost:3,art:10},fishFeed:{name:'鱼饲料',cost:2,art:'fishFeed'},
  corn:{name:'玉米',sale:1,art:3},tomato:{name:'番茄',sale:1,art:5},egg:{name:'鸡蛋',sale:1,art:8},fish:{name:'成鱼',sale:6,art:11},apple:{name:'苹果',sale:1,art:'apple'},milk:{name:'牛奶',sale:4,art:'milk'}
 };
 const EXPANSION={hen:{name:'购买母鸡',cost:10,art:7},plot:{name:'开垦农田',cost:10,art:0},pond:{name:'开垦鱼塘',cost:20,art:9},barn:{name:'扩建牛栏',cost:25,art:'barn'},cow:{name:'购买奶牛',cost:20,art:'cow'}};
@@ -72,7 +72,7 @@ const makeHen=id=>({id,fed:null,eggs:0});
 const makePond=id=>({id,fish:[]});
 const makeFish=id=>({id,growth:0,fed:null});
 const makeCow=id=>({id,fed:null,growth:0,milk:0});
-const newState=(day=dateKey())=>{const state={schema:1,rulesVersion:4,lastDay:day,rice:0,gold:0,items:blankInventory(),plots:[makePlot(1),makePlot(2)],hens:[makeHen(3)],ponds:[],barns:[],cows:[],catalog:{hen:true},decorOwned:{},decorPositions:{},merchant:{visits:{}},nextId:4,book:'3-2',cursor:{'3-2':0,'4-1':0},daily:{date:day,done:[]},totalWords:0,wrongWords:{},music:{enabled:true,volume:35},notification:{enabled:false,time:'19:00'}};syncMerchant(state);return state;};
+const newState=(day=dateKey())=>{const state={schema:1,rulesVersion:5,lastDay:day,rice:0,gold:0,items:blankInventory(),plots:[makePlot(1),makePlot(2)],hens:[makeHen(3)],ponds:[],barns:[],cows:[],catalog:{hen:true},decorOwned:{},decorPositions:{},merchant:{visits:{}},dog:newDog(),nextId:4,book:'3-2',cursor:{'3-2':0,'4-1':0},daily:{date:day,done:[]},totalWords:0,wrongWords:{},music:{enabled:true,volume:35},notification:{enabled:false,time:'19:00'}};syncMerchant(state);return state;};
 const ok=(text,kind='ok')=>({ok:true,text,kind}),no=text=>({ok:false,text});
 const int=n=>Math.max(0,Math.floor(Number(n)||0));
 function init(saved,day=dateKey()){
@@ -82,7 +82,7 @@ function init(saved,day=dateKey()){
  if(s.rulesVersion===undefined){for(const p of s.plots||[])if(p.crop==='corn')p.legacyCorn=true;}
  s.barns=Array.isArray(s.barns)?s.barns:[];s.cows=Array.isArray(s.cows)?s.cows:[];
  s.catalog=Object.assign({},s.catalog||{});s.decorOwned=Object.assign({},s.decorOwned||{});
- if(s.rulesVersion!==3&&s.rulesVersion!==4){
+ if(![3,4,5].includes(s.rulesVersion)){
   // Consolidate old facilities and fully credit surplus purchases/products/feed.
   if(s.ponds.length){const old=s.ponds,all=[];
    for(const p of old){if(Array.isArray(p.fish))all.push(...p.fish);else if(p.stocked)all.push({id:s.nextId++,growth:p.growth,fed:p.fed});}
@@ -101,7 +101,7 @@ function init(saved,day=dateKey()){
   delete s.decorSlots;s.rulesVersion=3;
  }
  s.decorPositions=Object.assign({},s.decorPositions||{});
- if(s.rulesVersion!==4){
+ if(![4,5].includes(s.rulesVersion)){
   // Convert permanent Boolean ownership into counts, retaining original placement.
   s.decorOwned=Object.fromEntries(Object.keys(DECOR).filter(k=>s.decorOwned[k]).map(k=>[k,1]));
   s.rulesVersion=4;
@@ -113,7 +113,8 @@ function init(saved,day=dateKey()){
  if(s.hens.length||s.items.egg>0)discover(s,'hen');if(fishList(s).length||s.items.fish>0)discover(s,'fish');if(s.cows.length||s.items.milk>0)discover(s,'cow');
  s.wrongWords=Object.assign({},s.wrongWords||{});s.music=Object.assign({enabled:true,volume:35},s.music||{});
  if(!s.daily||!Array.isArray(s.daily.done))s.daily={date:s.lastDay,done:[]};
- advance(s,day);syncMerchant(s);return s;
+ const hasDog=s.rulesVersion===5&&s.dog;if(!hasDog)delete s.dog;
+ advance(s,day);if(!hasDog)s.dog=newDog();s.rulesVersion=5;syncMerchant(s);return s;
 }
 function advance(s,day){
  if(day<=s.lastDay)return false;
@@ -122,12 +123,13 @@ function advance(s,day){
  for(const h of s.hens)if(h.fed===old)h.eggs=int(h.eggs)+1;
  for(const c of s.cows)if(c.fed===old){c.growth++;if(c.growth>=2){c.growth=0;c.milk=int(c.milk)+1;}}
  for(const f of fishList(s))if(f.growth<3&&f.fed===old)f.growth++;
- s.lastDay=day;s.daily={date:day,done:[]};syncMerchant(s);return true;
+ if(s.dog)settleDog(s,old,day);s.lastDay=day;s.daily={date:day,done:[]};syncMerchant(s);return true;
 }
 function buy(s,key,n=1){
- if(!RES[key]?.cost)return no('没有这种资源');n=int(n);if(n<1)return no('请选择有效数量');let cost=RES[key].cost*n;
- if(s[R]<cost)return no('米粒不够啦，去学习英语吧！');
- s[R]-=cost;s.items[key]+=n;return ok('兑换成功：'+RES[key].name+' × '+n);
+ const r=RES[key];if(!r||(!r.cost&&!r.goldCost))return no('没有这种资源');n=int(n);if(n<1)return no('请选择有效数量');
+ const wallet=r.goldCost?G:R,cost=(r.goldCost||r.cost)*n;
+ if(s[wallet]<cost)return no(wallet===G?'金币不够啦！':'米粒不够啦，去学习英语吧！');
+ s[wallet]-=cost;s.items[key]+=n;return ok('购买成功：'+r.name+' × '+n);
 }
 function sell(s,key,n=1){
  const r=RES[key];if(!r?.sale)return no('这种物品不能出售');n=int(n);
@@ -206,6 +208,50 @@ function placeDecor(s,id,slot){
  if(Object.entries(s.decorPositions).some(([k,v])=>k!==id&&v===slot))return no('这里已经有其他装饰');
  if(s.decorPositions[id]===slot)return no('已经摆在这里');
  s.decorPositions[id]=slot;return ok('已布置'+DECOR[key].name);
+}
+// Loyal puppy: perpetual companion, a three-calendar-day food bag; rewards settle only
+// for days on which food was actually available. Never create resources in the animation.
+const DOG_COMMANDS={'sit':{action:'sit',label:'坐下'},'stay':{action:'stay',label:'别动'},'come back home':{action:'home',label:'回狗屋'},'go have fun':{action:'roam',label:'自由玩耍'}};
+const DOG_LEVELS=[0,3,12,24];
+const newDog=()=>({name:'',foodDays:3,affinity:3,petDay:null,voiceDay:null,command:'roam',lastReward:0,rewardDay:null,totalFound:0});
+const dogName=s=>s.dog.name||'小狗';
+const dogLevel=s=>s.dog.affinity>=24?3:s.dog.affinity>=12?2:s.dog.affinity>=3?1:0;
+const dogSleeping=hour=>hour>=21||hour<8;
+const dogMode=(s,hour)=>dogSleeping(hour)?'sleep':!s.dog.foodDays?'hungry':s.dog.command;
+const dogIncrease=(s,n)=>{s.dog.affinity=Math.min(24,s.dog.affinity+n);};
+function renameDog(s,name){
+ const v=String(name).trim();if(!v||[...v].length>12||/[<>\x00-\x1f\x7f]/.test(v))return no('请输入1–12个字符的名字');
+ s.dog.name=v;return ok('新朋友 '+v+' 来到牧场！');
+}
+function feedDog(s){
+ if(s.dog.foodDays>0)return no('还有 '+s.dog.foodDays+' 天狗粮，不需要提前拆新袋');
+ if(!s.items.dogFood)return no('狗粮不足，去市场购买吧');
+ s.items.dogFood--;s.dog.foodDays=3;dogIncrease(s,1);return ok(dogName(s)+'吃饱啦！一袋能吃3天','feed');
+}
+function petDog(s,hour){
+ if(dogSleeping(hour))return no('小狗睡着了，明早再来陪它玩吧');
+ if(!s.dog.foodDays)return no(dogName(s)+'饿了，先喂它再一起玩吧');
+ if(s.dog.petDay===s.lastDay)return ok(dogName(s)+'摇了摇尾巴！今天的抚摸好感已增加');
+ s.dog.petDay=s.lastDay;dogIncrease(s,1);return ok('抚摸成功，好感度 +1！');
+}
+function normalizeDogSpeech(v){return String(v||'').toLowerCase().replace(/[^a-z\s]/g,' ').trim().replace(/\s+/g,' ');}
+function matchDogCommand(v){const q=normalizeDogSpeech(v);return Object.prototype.hasOwnProperty.call(DOG_COMMANDS,q)?q:null;}
+function commandDog(s,phrase,hour,voice=false){
+ const q=matchDogCommand(phrase);if(!q)return no('没有听懂这个指令，再试一次吧');
+ if(dogSleeping(hour))return no('小狗已经睡觉了，08:00后再玩吧');
+ const cmd=DOG_COMMANDS[q];if(!s.dog.foodDays&&cmd.action!=='home')return no(dogName(s)+'饿了，不想玩。先喂食吧');
+ s.dog.command=cmd.action;let gained=false;
+ if(voice&&s.dog.foodDays&&s.dog.voiceDay!==s.lastDay){s.dog.voiceDay=s.lastDay;dogIncrease(s,1);gained=true;}
+ return ok(dogName(s)+'：'+cmd.label+(gained?' · 英语互动好感 +1！':'！'));
+}
+function settleDog(s,old,day){
+ const d=s.dog;
+ // UTC dates encode the local calendar days; daylight-saving changes do not alter count.
+ const elapsed=Math.max(0,Math.round((Date.parse(day+'T00:00:00Z')-Date.parse(old+'T00:00:00Z'))/86400000));
+ if(!elapsed)return;
+ const fed=Math.min(elapsed,d.foodDays),reward=fed*dogLevel(s);
+ d.foodDays-=fed;d.affinity=Math.max(0,d.affinity-2*(elapsed-fed));
+ s.rice+=reward;d.totalFound+=reward;d.lastReward=reward;d.rewardDay=day;d.command='roam';
 }
 // A weekend visit is anchored to Saturday. Dates are local calendar dates, not elapsed hours.
 const dateFromKey=day=>{const [y,m,d]=day.split('-').map(Number);return new Date(y,m-1,d,12);};
@@ -327,7 +373,7 @@ function parseBackup(raw,books){
  if(!Array.isArray(barns)||!Array.isArray(cows)||barns.length+cows.length+s.plots.length+s.hens.length+s.ponds.length>10000||barns.some(x=>!idOK(x))||cows.some(x=>!idOK(x)||!validInt(x.growth)||x.growth>1||!validInt(x.milk)||!dayOrNull(x.fed))||(s.rulesVersion>=3?(s.ponds.length>1||s.hens.length>LIMITS.hen||barns.length>1||cows.length>(barns.length?LIMITS.cow:0)):cows.length>barns.length*2))throw Error('奶牛与牛栏数据无效');
  const validFlags=(v,dict)=>v===undefined||(v!==null&&typeof v==='object'&&!Array.isArray(v)&&Object.entries(v).every(([k,x])=>Object.prototype.hasOwnProperty.call(dict,k)&&typeof x==='boolean'));
  if(!validFlags(s.catalog,CATALOG))throw Error('图鉴数据无效');
- if(s.rulesVersion===4){
+ if([4,5].includes(s.rulesVersion)){
   if(!s.decorOwned||typeof s.decorOwned!=='object'||Array.isArray(s.decorOwned)||Object.entries(s.decorOwned).some(([k,v])=>!Object.prototype.hasOwnProperty.call(DECOR_LIMITS,k)||!Number.isInteger(v)||v<1||v>DECOR_LIMITS[k]))throw Error('装饰数量无效');
   const pos=s.decorPositions;if(!pos||typeof pos!=='object'||Array.isArray(pos)||Object.entries(pos).some(([id,v])=>!ownsDecor(s,id)||(v!==null&&!validDecorSpots(s,id).some(x=>x.id===v)))||new Set(Object.values(pos).filter(Boolean)).size!==Object.values(pos).filter(Boolean).length)throw Error('装饰摆放位置无效');
   if(!s.merchant||!s.merchant.visits||typeof s.merchant.visits!=='object'||Array.isArray(s.merchant.visits))throw Error('商人存档无效');
@@ -341,7 +387,8 @@ function parseBackup(raw,books){
   if(s.decorSlots!==undefined&&(!Array.isArray(s.decorSlots)||s.decorSlots.length!==6||s.decorSlots.some(k=>k!==null&&(!(DECOR[k]||k==='stones')||!s.decorOwned?.[k]))||new Set(s.decorSlots.filter(Boolean)).size!==s.decorSlots.filter(Boolean).length))throw Error('装饰布置无效');
   if(s.rulesVersion===3){const pos=s.decorPositions;if(!pos||typeof pos!=='object'||Array.isArray(pos)||Object.entries(pos).some(([k,v])=>!DECOR[k]||!s.decorOwned?.[k]||(v!==null&&!validDecorSpots(s,k).some(x=>x.id===v)))||new Set(Object.values(pos).filter(Boolean)).size!==Object.values(pos).filter(Boolean).length)throw Error('装饰摆放位置无效');}
  }
- if(s.rulesVersion!==undefined&&![2,3,4].includes(s.rulesVersion))throw Error('存档规则版本不支持');
+ if(s.rulesVersion===5){const d=s.dog;const dateOK=v=>v===null||(validDate(v)&&v<=s.lastDay);if(!d||typeof d.name!=='string'||[...d.name].length>12||/[<>\x00-\x1f\x7f]/.test(d.name)||!Number.isInteger(d.foodDays)||d.foodDays<0||d.foodDays>3||!Number.isInteger(d.affinity)||d.affinity<0||d.affinity>24||!dateOK(d.petDay)||!dateOK(d.voiceDay)||!dateOK(d.rewardDay)||!['roam','sit','stay','home'].includes(d.command)||!validInt(d.lastReward)||d.lastReward>9||!validInt(d.totalFound)||d.totalFound<d.lastReward)throw Error('小狗存档数据无效');}
+ if(s.rulesVersion!==undefined&&![2,3,4,5].includes(s.rulesVersion))throw Error('存档规则版本不支持');
  const ids=[...s.plots,...s.hens,...s.ponds,...barns,...cows,...(s.rulesVersion>=3?fishList(s):[])].map(x=>x.id);if(new Set(ids).size!==ids.length||s.nextId<=Math.max(...ids))throw Error('设施编号有冲突');
  if(s.wrongWords!=null&&(typeof s.wrongWords!=='object'||Array.isArray(s.wrongWords)||Object.entries(s.wrongWords).some(([key,x])=>!x||!Object.prototype.hasOwnProperty.call(books,x.book)||typeof x.en!=='string'||!validInt(x.index)||!validInt(x.count)||!validDate(x.lastDay)||key!==x.book+'|'+canonical(x.en))))throw Error('错词数据无效');
  if(s.music!=null&&(typeof s.music.enabled!=='boolean'||!validInt(s.music.volume)||s.music.volume>100))throw Error('音乐设置无效');
@@ -349,12 +396,12 @@ function parseBackup(raw,books){
  return s;
 }
 function todo(s){
- return {water:s.plots.filter(p=>needsWater(p,s.lastDay)).length,
+ return {dog:s.dog&&!s.dog.foodDays?1:0,water:s.plots.filter(p=>needsWater(p,s.lastDay)).length,
  chicken:s.hens.filter(h=>h.fed!==s.lastDay).length,
  fish:fishList(s).filter(p=>p.growth<3&&p.fed!==s.lastDay).length,
  cow:s.cows.filter(c=>c.fed!==s.lastDay).length,
  harvest:s.plots.filter(cropReady).length+s.hens.filter(h=>h.eggs>0).length+fishList(s).filter(p=>p.growth>=3).length+s.cows.filter(c=>c.milk>0).length};
 }
-const api={DECOR_LIMITS,decorKey,decorCount,decorInstance,decorInstances,ownsDecor,weekendKey,nextWeekend,shiftDate,syncMerchant,currentMerchant,outstandingOrders,orderDeliverable,orderReady,orderBonus,merchantQuestions,merchantBlanks,merchantQuizDone,answerMerchant,acceptOrder,deliverOrder,buildOrder,itemEnglish,LIMITS,capacityReason,fishList,feedPond,catchPond,farmGeometry,decorSpots,validDecorSpots,defaultDecorSpot,decorType,RES,EXPANSION,crops,DECOR,CATALOG,cropTarget,cropReady,cropYield,cropArt,needsWater,cowCapacity,feedCow,collectMilk,buyDecor,placeDecor,dateKey,newState,init,advance,buy,sell,expand,plant,water,harvest,feedHen,collectEgg,stock,feedFish,catchFish,currentWord,blanks,learn,reviewList,review,isNight,makeBackup,parseBackup,todo};
+const api={DOG_COMMANDS,DOG_LEVELS,newDog,dogName,dogLevel,dogSleeping,dogMode,renameDog,feedDog,petDog,matchDogCommand,commandDog,DECOR_LIMITS,decorKey,decorCount,decorInstance,decorInstances,ownsDecor,weekendKey,nextWeekend,shiftDate,syncMerchant,currentMerchant,outstandingOrders,orderDeliverable,orderReady,orderBonus,merchantQuestions,merchantBlanks,merchantQuizDone,answerMerchant,acceptOrder,deliverOrder,buildOrder,itemEnglish,LIMITS,capacityReason,fishList,feedPond,catchPond,farmGeometry,decorSpots,validDecorSpots,defaultDecorSpot,decorType,RES,EXPANSION,crops,DECOR,CATALOG,cropTarget,cropReady,cropYield,cropArt,needsWater,cowCapacity,feedCow,collectMilk,buyDecor,placeDecor,dateKey,newState,init,advance,buy,sell,expand,plant,water,harvest,feedHen,collectEgg,stock,feedFish,catchFish,currentWord,blanks,learn,reviewList,review,isNight,makeBackup,parseBackup,todo};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Ranch=api;
 })(typeof window!=='undefined'?window:globalThis);

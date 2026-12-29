@@ -48,6 +48,50 @@ const chickRows=[
  '........rr......','.......rrrr.....','.......rcr......','......oooo......','.....owwwo......','.....owwwok.....','.....owwwooo....','....owwwwwwo....','...owwwwwwwwo...','..owwwwwwwwwwo..','..owwsswwwwswo..','...owsssssssso..','....ooooooo.....','.......g.g......','......gg.gg.....'];
 const chickColors={r:'#bd6651',c:'#da9678',o:'#826c51',w:'#fff1d6',s:'#e4d5b5',g:'#b88744',k:'#c78c38'};
 function hen(c,x,y,t,flip,feed=false){const bob=Math.sin(t*5+x)>0?1:0;shadow(c,x-8,y+1,19,4);px(c,x-8,y-14-bob,chickRows,chickColors,1,flip);if(feed&&Math.sin(t*3+x)>.65){R(c,x+(flip?-10:10),y-2,2,1,'#cba46a');R(c,x+(flip?-12:12),y,1,1,'#cba46a')}}
+// A small golden-and-cream companion and matching wooden den. Coordinate is ground contact.
+function dogHouse(c,x,y){
+ shadow(c,x-3,y+17,29,4);R(c,x,y+5,24,13,'#8a6345');R(c,x+2,y+6,20,12,'#d8ae78');
+ for(let yy=y+9;yy<y+18;yy+=4)R(c,x+2,yy,20,1,'#b58c58');
+ roof(c,x,y-3,24,12,'#a85f4a','#d38c67','#734e3c');
+ R(c,x+8,y+9,9,9,'#644332');R(c,x+10,y+10,5,8,'#3e352b');
+ R(c,x+25,y+16,7,3,'#667d58');R(c,x+26,y+16,5,1,'#a4b7a0');
+}
+function dogSprite(c,x,y,mode,t,flip=false){
+ const rest=mode==='sit'||mode==='home'||mode==='hungry'||mode==='sleep',sleep=mode==='sleep';
+ const bob=!rest&&mode!=='stay'&&Math.sin(t*8)>0?1:0;
+ const standing=['..t.........oooo......','..tt.......obbbbbo....','...tt.....obbbbbbo....','....tt....obbbcbbo....','.....tt...oebcccco....','.....ooooooebccccooo..','....obbbbbbeccccccno..','...obbbbbbbegcccco....','...obbbbbbbggccco.....','...obbbbccccccco......','....obbbcccccco.......','.....ooooooooco.......','.....oo...oo.oo.......','.....oo...oo.oo.......','.....cc...cc.cc.......'];
+ const sitting=['.......oooo....','......obbbbbo..','.....obbbbbbo..','.....obbbcbbo..','.....oebccccooo','.....oebccccno.','....oobegccco..','...obbbggcco...','..obbbbcccco...','..obbbccccco...','.tobbbccccoo...','..oooooooocoo..','...cc....ccc...'];
+ const colors={o:'#71513b',b:'#c99055',c:'#f4ddaf',t:'#b77e45',g:'#72936a',e:'#987044',n:'#45372b'};
+ if(sleep){R(c,x-5,y-4,10,4,'#b98755');R(c,x-4,y-4,8,2,'#e5b77e');R(c,x+1,y-3,1,1,'#654b3d');return;}
+ shadow(c,x-9,y+1,20,4);const rows=rest?sitting:standing,ww=rest?15:22;
+ px(c,x-ww/2,y-rows.length-bob,rows,colors,1,flip);
+ R(c,x+(flip?-4:4),y-rows.length+3-bob,1,1,'#403326');
+}
+const DOG_HOME={x:24,y:142};
+function dogPosition(s,t,lay,hour,track){
+ const mode=M.dogMode(s,hour),atHome=['home','hungry','sleep'].includes(mode);
+ const roadY=117,route=[[24,roadY],[60,roadY],[96,roadY],[138,roadY],[160,roadY],[160,lay.height-43],[160,roadY],[138,roadY],[96,roadY],[60,roadY]];
+ if(!track){if(atHome)return {...DOG_HOME,mode,flip:false};const a=route[Math.floor(t/4)%route.length],b=route[(Math.floor(t/4)+1)%route.length],f=(t%4)/4;return {x:a[0]+(b[0]-a[0])*f,y:a[1]+(b[1]-a[1])*f,mode,flip:b[0]<a[0]};}
+ if(track.x===undefined){Object.assign(track,atHome?DOG_HOME:{x:46,y:roadY},{i:1,mode,t,flip:false});}
+ let dt=Math.max(0,Math.min(.15,t-track.t));track.t=t;
+ if(mode!==track.mode&&mode==='roam'){track.i=track.x>=145?6:track.x>100?8:0;}
+ track.mode=mode;
+ let target;
+ if(atHome){
+  if(Math.abs(track.x-DOG_HOME.x)<1)target=[DOG_HOME.x,DOG_HOME.y];
+  else if(track.y>roadY+1)target=[track.x,roadY];
+  else target=[DOG_HOME.x,roadY];
+ }else if(mode==='roam'){
+  if(track.y>roadY+1&&track.x<100)target=[track.x,roadY];else target=route[track.i%route.length];
+ }
+ if(target){const dx=target[0]-track.x,dy=target[1]-track.y,dist=Math.hypot(dx,dy),step=Math.min(dist,dt*25);if(Math.abs(dx)>.1)track.flip=dx<0;
+  if(dist>.01){track.x+=step*dx/dist;track.y+=step*dy/dist;}
+  if(dist<=step+.01&&mode==='roam'&&target===route[track.i%route.length])track.i=(track.i+1)%route.length;
+ }
+ // Return home along the central road; do not render a sleeping pose until indoors.
+ const home=Math.hypot(track.x-DOG_HOME.x,track.y-DOG_HOME.y)<1;
+ return {x:track.x,y:track.y,mode:atHome&&!home?'roam':mode,flip:track.flip,returning:atHome&&!home};
+}
 function egg(c,x,y){R(c,x-3,y+2,8,3,'#b19863');R(c,x-2,y-2,6,5,'#7e6549');R(c,x-1,y-4,4,7,'#f6e5bb');R(c,x-1,y-3,2,3,'#fff5de')}
 function seedling(c,x,y,t){let sw=Math.round(Math.sin(t*2+x)*.5);R(c,x,y-6,1,7,'#477f46');R(c,x-4+sw,y-5,4,2,'#669c50');R(c,x-3+sw,y-7,3,2,'#96b85b');R(c,x+1+sw,y-7,4,3,'#568d47');R(c,x+1,y-8,2,2,'#a8c36b')}
 function corn(c,x,y,ripe,t){let a=Math.round(Math.sin(t*1.7+x)*.6);R(c,x,y-14,2,14,'#557e43');R(c,x-4+a,y-10,5,3,'#659b4a');R(c,x-6+a,y-11,4,2,'#90af57');R(c,x+1+a,y-9,5,3,'#527f3f');R(c,x+5+a,y-11,3,2,'#7fa34e');R(c,x+a,y-17,2,4,'#a0b454');R(c,x-2+a,y-17,2,2,'#b7bd72');if(ripe){R(c,x-2+a,y-12,4,7,'#af8637');R(c,x-1+a,y-12,3,6,'#e4bc56');R(c,x+a,y-11,1,4,'#f6d779');R(c,x+1+a,y-5,3,3,'#5d984c')}}
@@ -143,7 +187,7 @@ function layout(s,placement=null){
  const barns=s.barns.map(b=>({type:'barn',id:b.id,index:0,x:24,y:baseHeight+10,w:90,h:63,zone:{x:187,y:baseHeight+8,w:116,h:74}}));
  const nextBarn=barns.length?null:{type:'expandBarn',x:136,y:baseHeight-82,w:48,h:39};
  const decorSpots=M.decorSpots(s,placement),decorItems=Object.entries(s.decorPositions||{}).filter(([instance,id])=>id&&M.DECOR[M.decorKey(instance)]).map(([instance,id])=>({...decorSpots.find(v=>v.id===id),key:M.decorKey(instance),instance})).filter(v=>v.id);
- return{width:W,height,baseHeight,yard,henCount:s.hens.length,plots,ponds,nextPlot,nextPond,nextBarn,barns,decorSpots,decorItems,house:{type:'house',x:25,y:24,w:86,h:70},coop:{type:'coop',x:213,y:30,w:62,h:60}};
+ return{width:W,height,baseHeight,doghouse:{type:'doghouse',x:10,y:123,w:28,h:22},yard,henCount:s.hens.length,plots,ponds,nextPlot,nextPond,nextBarn,barns,decorSpots,decorItems,house:{type:'house',x:25,y:24,w:86,h:70},coop:{type:'coop',x:213,y:30,w:62,h:60}};
 }
 function henPos(h,i,lay,t){
  const zone=Math.floor(i/8),j=i%8,cols=lay.henCount<=2?Math.max(1,lay.henCount):4;
@@ -154,7 +198,7 @@ function henPos(h,i,lay,t){
 }
 function cowPos(c,i,l,t){const b=l.barns[0];if(!b)return null;const z=b.zone;
  const phase=t*.42+c.id*1.7;return {x:z.x+20+i*37+Math.sin(phase)*3,y:z.y+33+Math.cos(t*.4+c.id)*10,flip:Math.cos(phase)<0};}
-function draw(ctx,s,t,view,camera,effects=[],night=(new Date().getHours()<8||new Date().getHours()>=18),placement=null){
+function draw(ctx,s,t,view,camera,effects=[],night=(new Date().getHours()<8||new Date().getHours()>=18),placement=null,dogHour=new Date().getHours(),dogTrack=null){
  const l=layout(s,placement),vw=view.width,vh=view.height;const z=camera.zoom;let ox=Math.round(vw/2-camera.x*z),oy=Math.round(vh/2-camera.y*z);
  if(l.width*z<=vw)ox=Math.round((vw-l.width*z)/2);else ox=clamp(ox,Math.round(vw-l.width*z),0);
  if(l.height*z<=vh)oy=Math.round((vh-l.height*z)/2);else oy=clamp(oy,Math.round(vh-l.height*z),0);
@@ -177,6 +221,7 @@ function draw(ctx,s,t,view,camera,effects=[],night=(new Date().getHours()<8||new
  for(let yy=Math.max(y,Math.floor(ymin/12)*12);yy<Math.min(bot+1,ymax);yy+=12){if(yy>y+19&&yy<y+39){woodPost(ctx,305,yy);continue;}woodPost(ctx,179,yy);woodPost(ctx,305,yy);if(yy<bot-3){R(ctx,181,yy+1,1,10,'#b38d5c');R(ctx,307,yy+1,1,10,'#b38d5c');}}
  if(visible(y+10,28)){R(ctx,274,y+13,23,11,'#8c6b44');R(ctx,275,y+14,21,7,'#cfb576');R(ctx,277,y+15,17,3,'#e8c97f');for(let i=0;i<6;i++)R(ctx,278+i*3,y+17-(i%2),1,1,'#bd975b');R(ctx,275,y+21,21,2,'#9d7947');}
  const hits=[l.house,l.coop];
+ if(s.dog&&visible(123,28)){dogHouse(ctx,12,124);hits.push(l.doghouse);}
  if(M.weekendKey(s.lastDay)&&visible(94,34)){
   const x=119,y=119;shadow(ctx,x-8,y+2,18,4);
   // straw-hatted visiting merchant, a produce basket and subtle idle movement
@@ -223,6 +268,13 @@ function draw(ctx,s,t,view,camera,effects=[],night=(new Date().getHours()<8||new
  }
  const cows=(s.cows||[]).map((c,i)=>({c,i,pt:cowPos(c,i,l,t)})).filter(x=>x.pt).sort((a,b)=>a.pt.y-b.pt.y);
  for(const a of cows){const {x,y,flip}=a.pt;if(!visible(y-30,50))continue;const fed=a.c.fed===s.lastDay;cow(ctx,x,y,t,flip,fed);if(a.c.milk)bubble(ctx,x,y-23,'milk',t);else if(!fed)bubble(ctx,x,y-23,'feed',t);hits.push({type:'cow',id:a.c.id,index:a.i,x:x-17,y:y-31,w:34,h:38});}
+ // The puppy follows only the safe walkway network. Warm doghouse near the farmhouse.
+ const dp=s.dog?dogPosition(s,t,l,dogHour,dogTrack):null;
+ if(dp&&visible(dp.y-18,25)){
+  dogSprite(ctx,dp.x,dp.y,dp.mode,t,dp.flip);if(dp.mode==='sleep'){label(ctx,'Zz',dp.x,dp.y-28,'#6d7898','#f2edda');}
+  else if(dp.mode==='hungry'){bubble(ctx,dp.x,dp.y-22,'feed',t);}
+  hits.push({type:'dog',x:dp.x-12,y:dp.y-19,w:25,h:24});
+ }
  // Integrated decor on original continuous grass; no colored platforms.
  for(const item of l.decorItems.filter(v=>v.key!=='arch').sort((a,b)=>a.y-b.y)){
   if(!visible(item.y-42,55))continue;decor(ctx,item.key,item.x,item.y,t);
@@ -265,15 +317,15 @@ function draw(ctx,s,t,view,camera,effects=[],night=(new Date().getHours()<8||new
  ctx.setTransform(1,0,0,1,0,0);return{layout:l,hits,transform:{x:ox,y:oy,z}};
 }
 function hitAt(frame,x,y){const p=frame.transform,xx=(x-p.x)/p.z,yy=(y-p.y)/p.z;for(let i=frame.hits.length-1;i>=0;i--){let r=frame.hits[i];const top=(r.type==='plot'||r.type==='expandPlot')?r.y-15:r.type==='pond'?r.y-7:r.y;if(xx>=r.x&&xx<=r.x+r.w&&yy>=top&&yy<=r.y+r.h)return r;}return null}
-function mount(canvas,onSelect,nightMode=()=>M.isNight()){
- const context=canvas.getContext('2d',{alpha:false});let state=null,active=false,raf=0,lastDraw=0,frame=null,effects=[],lastWorld=null,view={width:320,height:420},camera={x:160,y:201,zoom:1},pointer=null,lastT=0,placement=null;
+function mount(canvas,onSelect,nightMode=()=>M.isNight(),dogHour=()=>new Date().getHours()){
+ const context=canvas.getContext('2d',{alpha:false});let state=null,active=false,raf=0,lastDraw=0,frame=null,effects=[],lastWorld=null,view={width:320,height:420},camera={x:160,y:201,zoom:1},pointer=null,lastT=0,placement=null,dogTrack={};
  function fit(){if(!state)return;const l=layout(state,placement);camera={x:l.width/2,y:l.height/2,zoom:Math.min(view.width/l.width,view.height/l.height)};}
  function resize(){const rect=canvas.getBoundingClientRect();if(!rect.width||!rect.height)return;const next={width:320,height:Math.max(200,Math.round(320*rect.height/rect.width))};if(next.width!==view.width||next.height!==view.height||canvas.width!==next.width||canvas.height!==next.height){view=next;canvas.width=view.width;canvas.height=view.height;fit()}}
  function restrict(){if(!state)return;let l=layout(state,placement),hw=view.width/(2*camera.zoom),hh=view.height/(2*camera.zoom);camera.x=hw*2>=l.width?l.width/2:clamp(camera.x,hw,l.width-hw);camera.y=hh*2>=l.height?l.height/2:clamp(camera.y,hh,l.height-hh)}
- function renderAt(time){if(!state||!active||!context)return;lastT=time/1000;effects=effects.filter(e=>lastT-e.start<1.1);frame=draw(context,state,lastT,view,camera,effects,nightMode(),placement)}
+ function renderAt(time){if(!state||!active||!context)return;lastT=time/1000;effects=effects.filter(e=>lastT-e.start<1.1);frame=draw(context,state,lastT,view,camera,effects,nightMode(),placement,dogHour(),dogTrack)}
  function loop(time){raf=0;if(!active)return;if(time-lastDraw>=40){lastDraw=time;resize();renderAt(time)}raf=requestAnimationFrame(loop)}
  function setActive(v){active=!!v;if(active){resize();if(!raf)raf=requestAnimationFrame(loop)}else if(raf){cancelAnimationFrame(raf);raf=0;pointer=null;}}
- function setState(s){state=s;const size=layout(s,placement).height;if(lastWorld!==size){lastWorld=size;fit();restrict()}if(active){resize();renderAt(performance.now());}}
+ function setState(s){if(state!==s)dogTrack={};state=s;const size=layout(s,placement).height;if(lastWorld!==size){lastWorld=size;fit();restrict()}if(active){resize();renderAt(performance.now());}}
  function zoom(factor){if(!state)return;const l=layout(state,placement);const min=Math.min(view.width/l.width,view.height/l.height);camera.zoom=clamp(camera.zoom*factor,min,2.2);restrict();renderAt(performance.now());}
  function point(e){let r=canvas.getBoundingClientRect();return{x:(e.clientX-r.left)*view.width/r.width,y:(e.clientY-r.top)*view.height/r.height,cx:e.clientX,cy:e.clientY}}
  canvas.addEventListener('pointerdown',e=>{if(e.button!==undefined&&e.button!==0)return;const p=point(e);pointer={id:e.pointerId,start:p,last:p,drag:false};try{canvas.setPointerCapture(e.pointerId)}catch(_){}});
@@ -285,5 +337,5 @@ function mount(canvas,onSelect,nightMode=()=>M.isNight()){
  function setPlacement(key){placement=key||null;if(state){lastWorld=layout(state,placement).height;fit();restrict();renderAt(performance.now());}}
  return {setState,setActive,zoom,focusArea,setPlacement,overview(){fit();renderAt(performance.now())},flash(id,kind){if(id!=null)effects.push({id,kind,start:performance.now()/1000})},getFrame:()=>frame};
 }
-const api={layout,draw,hitAt,henPos,cowPos,icon,mount};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.RanchWorld=api;
+const api={dogPosition,layout,draw,hitAt,henPos,cowPos,icon,mount};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.RanchWorld=api;
 })(typeof window!=='undefined'?window:globalThis);

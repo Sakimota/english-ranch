@@ -109,3 +109,29 @@ body.farm-mode .farm-shortcut{min-width:0;min-height:42px;flex:1 1 0;white-space
 .merchant-reply{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:7px;padding:12px 8px;background:#edf1d9;border:1px solid #cdd6b0;border-radius:14px;color:#496943}
 .merchant-prefix{font-size:17px;font-weight:650;white-space:pre-wrap}.merchant-letters{display:flex;flex-wrap:wrap;align-items:center;gap:3px}.merchant-letters input,.merchant-letters span{display:grid;place-items:center;height:38px;min-width:23px;width:25px;padding:3px 1px;text-align:center;border:0;font-size:18px;font-weight:800;color:#537349}.merchant-letters input{background:#fffbea;border:2px dashed #b1ba80;border-radius:6px;outline:none}.merchant-letters input:focus{border:2px solid #789c67}
 .art.hand-art{background-repeat:no-repeat;background-size:contain;image-rendering:auto;border-radius:8px}
+
+/* 1.4 companion: a single compact row so the existing map and bottom tools stay usable. */
+.farm-companions{display:flex;gap:6px;flex:0 0 auto;min-width:0}
+.farm-companions .merchant-ribbon{flex:1 1 0;min-width:0;gap:4px;padding:6px 7px;min-height:36px}
+.farm-companions .merchant-ribbon b{overflow:hidden;text-overflow:ellipsis}
+.farm-companions .merchant-ribbon small{max-width:42%}
+.dog-ribbon{display:flex;align-items:center;gap:4px;flex:0 1 37%;min-width:0;padding:6px 7px;border:1px solid #d9dfbe;border-radius:10px;background:#f0f1d9;color:#5e714b;text-align:left;min-height:36px;font-size:12px}
+.dog-ribbon b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+.dog-ribbon small{font-size:10px;color:#73805c;white-space:nowrap;margin-left:auto}
+.dog-ribbon.dog-hungry{border-color:#d8b17b;background:#fff0d1;color:#9a6635}
+.dog-intro{display:flex;gap:14px;align-items:center;padding:12px;background:#f0ecda;border:1px solid #e4d8b9;border-radius:16px}
+.dog-intro .art{width:100px;min-width:100px;aspect-ratio:1}
+.dog-intro-copy{flex:1;min-width:0;font-size:14px;line-height:1.6;overflow-wrap:anywhere}
+.dog-intro-copy h3{font-size:20px;color:#536d48}.dog-state{color:#7f7051;font-size:13px}.dog-intro-copy button{margin-top:6px;padding:6px 10px;font-size:12px}
+.dog-name-field{width:100%;margin-top:14px;font-size:17px;padding:13px;border:1px solid #d9c9a5;background:#fff9e8;border-radius:11px;color:var(--ink)}
+.dog-status-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:12px 0 8px}
+.dog-stat{border:1px solid #e7d9bb;padding:10px;border-radius:12px;background:#fff9e8;min-width:0;color:#5b7349}
+.dog-stat b,.dog-stat small{display:block}.dog-stat b{font-size:16px;margin:4px 0}.dog-stat small{color:var(--muted);font-size:11px}
+.dog-track{margin:8px 0 12px}.dog-reward{padding:9px 11px;border-radius:9px;color:#557747;background:#e8efda;font-size:13px}
+.dog-actions,.dog-command-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:8px}
+.dog-actions button,.dog-command-grid button{font-size:12px;padding:10px 7px;min-height:40px}
+.dog-command{padding:10px;border:1px solid #dce4c7;border-radius:10px;background:#eef2dd;color:#55734b;overflow-wrap:anywhere}
+.dog-command b,.dog-command small{display:block}.dog-command b{font-size:16px}.dog-command small{font-size:11px;color:#7b825f;margin-top:5px}
+.dog-speech-feedback{font-size:13px;background:#f5eddb;padding:9px;border-radius:10px;margin-top:12px;min-height:36px;line-height:1.45}
+.dog-network{border-top:1px solid #e7d9bb;margin-top:12px}.dog-network .wide{margin-top:0}
+@media(max-width:350px){.farm-companions .merchant-ribbon small{display:none}.dog-ribbon{flex-basis:41%}.dog-intro .art{width:82px;min-width:82px}}

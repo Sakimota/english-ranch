@@ -2,41 +2,42 @@
 const M=Ranch,D=RanchDev, KEY='english_ranch_v1', $=id=>document.getElementById(id);
 let stored;try{
  const raw=localStorage.getItem(KEY);stored=JSON.parse(raw||'null');
- if(raw&&stored?.schema===1&&stored.rulesVersion!==4&&!localStorage.getItem(KEY+'_before_v13'))localStorage.setItem(KEY+'_before_v13',raw);
+ if(raw&&stored?.schema===1&&stored.rulesVersion!==5&&!localStorage.getItem(KEY+'_before_v14'))localStorage.setItem(KEY+'_before_v14',raw);
 }catch(_){}
 let state=M.init(stored),guideTab='crop',learnMode='daily',reviewKey='',reviewStage='listen',reviewHeard=false,page='farm',tab='buy',quizStage='listen',quizKey='',heard=false,wordAudio=null,toastTimer=null,anim=null;
-let dev=null,realState=null,placingDecor=null;
+let dev=null,realState=null,placingDecor=null,dogListening=null,dogSpeechCounter=0;
 const testFlag=k=>!!dev?.flags[k];
 const canGold=n=>testFlag('free')||state.gold>=n;
-const nightNow=()=>D.isNight(dev);
+const dogHour=()=>D.dogHour(dev);
+const nightNow=()=>dev?.dogHour!=null?(dogHour()>=18||dogHour()<8):D.isNight(dev);
 const E=(t,c,txt)=>{const el=document.createElement(t);if(c)el.className=c;if(txt!==undefined)el.textContent=txt;return el};
 const pos=i=>((i%4)*100/3)+'% '+(Math.floor(i/4)*100/3)+'%';
-function sprite(i,cls=''){const el=E('div','art '+cls);if(['cow','appleRipe','milk','barn','apple','appleSeed','appleYoung','appleTree','chickenFeed','cowFeed','fishFeed','merchant','merchantBasket'].includes(i)){el.style.backgroundImage='url(illustrations/'+i+'.jpg)';el.style.backgroundSize='contain';el.style.backgroundPosition='center';el.classList.add('hand-art')}else if(typeof i==='string'){el.style.backgroundImage='url(icons12/'+i+'.png)';el.style.backgroundSize='contain';el.style.backgroundPosition='center';el.classList.add('pixel-art')}else el.style.backgroundPosition=pos(i);el.setAttribute('aria-hidden','true');return el;}
+function sprite(i,cls=''){const el=E('div','art '+cls);if(['cow','appleRipe','milk','barn','apple','appleSeed','appleYoung','appleTree','chickenFeed','cowFeed','fishFeed','merchant','merchantBasket','dog','dogFood','dogHouse','dogSit'].includes(i)){el.style.backgroundImage='url(illustrations/'+i+'.jpg)';el.style.backgroundSize='contain';el.style.backgroundPosition='center';el.classList.add('hand-art')}else if(typeof i==='string'){el.style.backgroundImage='url(icons12/'+i+'.png)';el.style.backgroundSize='contain';el.style.backgroundPosition='center';el.classList.add('pixel-art')}else el.style.backgroundPosition=pos(i);el.setAttribute('aria-hidden','true');return el;}
 function hydrate(){document.querySelectorAll('[data-art]').forEach(el=>el.style.backgroundPosition=pos(Number(el.dataset.art)));}
 function store(){
  if(dev)return; // Test state is memory-only. Never touch real saves or native care reminders.
  localStorage.setItem(KEY,JSON.stringify(state));
- if(window.FarmBridge){const t=M.todo(state);try{FarmBridge.syncCare(state.lastDay,t.water+t.chicken+t.fish+t.cow,t.harvest,state.hens.length+state.cows.length+state.plots.filter(p=>p.crop&&!M.cropReady(p)).length+M.fishList(state).filter(f=>f.growth<3).length);}catch(_){}}
+ if(window.FarmBridge){const t=M.todo(state);try{FarmBridge.syncCare(state.lastDay,t.dog+t.water+t.chicken+t.fish+t.cow,t.harvest,1+state.hens.length+state.cows.length+state.plots.filter(p=>p.crop&&!M.cropReady(p)).length+M.fishList(state).filter(f=>f.growth<3).length);}catch(_){}}
 }
 function dateRefresh(){if(dev)return false;if(M.advance(state,M.dateKey())){quizStage='listen';quizKey='';heard=false;stopAudio();store();return true;}return false;}
 function toast(text,bad=false){const el=$('toast');el.textContent=text;el.classList.toggle('error',bad);el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2200);}
 function walletBounce(kind){let el=document.querySelector(kind==='gold'?'.wallet.gold':'.wallet.rice');el.classList.remove('bounce');void el.offsetWidth;el.classList.add('bounce')}
 function act(fn,args,actionId=null){dateRefresh();const r=dev?D.act(dev,fn,args):fn(state,...args);if(r.ok){anim=actionId;store();render();if(actionId!=null)world.flash(actionId,r.kind);if(r.kind==='gold'||r.kind==='rice')walletBounce(r.kind);toast(r.text);}else toast(r.text,true);return r;}
-function showPage(id,marketTab){if(!['farm','learn','market','bag'].includes(id))return;dateRefresh();if(id!=='learn')stopAudio();if(id!=='farm'&&placingDecor){placingDecor=null;world.setPlacement(null);}page=id;if(marketTab)tab=marketTab;
+function showPage(id,marketTab){cancelDogSpeech();if(!['farm','learn','market','bag'].includes(id))return;dateRefresh();if(id!=='learn')stopAudio();if(id!=='farm'&&placingDecor){placingDecor=null;world.setPlacement(null);}page=id;if(marketTab)tab=marketTab;
  document.querySelectorAll('.page').forEach(el=>el.classList.toggle('active',el.id===id+'Page'));document.querySelectorAll('.bottom-nav button').forEach(b=>{b.classList.toggle('active',b.dataset.page===id);b.setAttribute('aria-current',b.dataset.page===id?'page':'false')});render();window.scrollTo(0,0);
 }
 function render(){dateRefresh();$('devBadge').hidden=!dev;$('placementBar').hidden=!placingDecor||page!=='farm';if(placingDecor)$('placementLabel').textContent='选择'+M.DECOR[M.decorKey(placingDecor)].name+'的绿色位置';document.body.classList.toggle('farm-mode',page==='farm');world.setActive(page==='farm'&&!document.hidden);$('dayLabel').textContent=state.lastDay.replace(/-/g,' · ');$('rice').textContent=state.rice;$('gold').textContent=state.gold;
- const t=M.todo(state);$('careDot').hidden=!(t.water+t.chicken+t.fish+t.cow+t.harvest);
+ const t=M.todo(state);$('careDot').hidden=!(t.dog+t.water+t.chicken+t.fish+t.cow+t.harvest);
  if(page==='farm')renderFarm();else if(page==='learn')renderQuiz();else if(page==='market')renderMarket();else renderBag();
 }
 function button(label,fn,cls='primary',disabled=false){const b=E('button',cls,label);b.type='button';b.disabled=disabled;b.onclick=fn;return b;}
-const world=RanchWorld.mount($('farmCanvas'),openFarmObject,nightNow);
+const world=RanchWorld.mount($('farmCanvas'),openFarmObject,nightNow,dogHour);
 function renderFarm(){
  updateDayPhase();
- const t=M.todo(state),n=t.water+t.chicken+t.fish+t.cow+t.harvest;
+ const t=M.todo(state),n=t.dog+t.water+t.chicken+t.fish+t.cow+t.harvest;
  $('farmStats').textContent=state.plots.length+'田 · 鸡 '+state.hens.length+'/5'+(state.ponds.length?' · 鱼 '+M.fishList(state).length+'/5':'')+(state.barns.length?' · 牛 '+state.cows.length+'/3':'');
  $('careCount').textContent=n?String(n):'✓';$('careSummary').textContent=n?'今日照料':'照料完成';$('careBtn').classList.toggle('all-done',!n);
- $('farmLearnCount').textContent=state.daily.done.length+'/10';updateMerchantRibbon();
+ $('farmLearnCount').textContent=state.daily.done.length+'/10';updateMerchantRibbon();updateDogRibbon();
  world.setState(state);
  anim=null;
 }
@@ -69,6 +70,7 @@ function openFarmObject(hit){
  if(hit.type==='coop'){openCoop();return}
  if(hit.type==='decor'){openDecorItem(hit.instance||hit.key);return}
  if(hit.type==='merchant'){openMerchant();return}
+ if(hit.type==='dog'||hit.type==='doghouse'){openDog();return}
  if(hit.type==='fish'){openFish(id);return}
  if(hit.type==='barn'){openBarn(id);return}
  if(hit.type==='cow'){openCow(id);return}
@@ -181,6 +183,70 @@ function openDecorItem(id){
  if(current)body.append(button('收起装饰',()=>{if(act(M.placeDecor,[id,null]).ok)openDecorItem(id)},'outline wide'));
  body.append(button('返回装饰布置',()=>M.DECOR_LIMITS[key]>1?openDecorGroup(key):openDecor(),'outline wide'));
 }
+function dogStatus(){
+ const mode=M.dogMode(state,dogHour());
+ return {sleep:'睡觉中 · 21:00–08:00',hungry:'饿啦，需要补充狗粮',sit:'乖乖坐下',stay:'安静地待在原地',home:'回到狗屋',roam:'在牧场散步'}[mode];
+}
+function updateDogRibbon(){
+ const d=state.dog;$('dogTitle').textContent=M.dogName(state);$('dogSummary').textContent=M.dogSleeping(dogHour())?'睡觉':!d.foodDays?'饿啦':'Lv.'+M.dogLevel(state);
+ $('dogBtn').classList.toggle('dog-hungry',!d.foodDays);
+}
+function openDogName(first=false){
+ const body=openModal(first?'欢迎小狗来到牧场！':'给小狗取名字');
+ const row=E('div','dog-intro');row.append(sprite('dog'),E('div','dog-intro-copy',first?'你的新伙伴和小木屋已准备好！还送你3天狗粮。':'给伙伴取一个喜欢的名字吧。'));body.append(row);
+ const field=E('input','dog-name-field');field.type='text';field.maxLength=24;field.placeholder='输入小狗名字（1–12个字符）';field.setAttribute('aria-label','小狗名字');field.value=state.dog.name||'';body.append(field);
+ const submit=()=>{if(act(M.renameDog,[field.value]).ok)openDog();};
+ body.append(button('确认名字',submit,'primary wide'),button(first?'先叫小狗':'取消',()=>{if(first)act(M.renameDog,['小狗']);openDog();},'outline wide'));
+ field.addEventListener('keydown',e=>{if(e.key==='Enter')submit()});
+}
+function cancelDogSpeech(){
+ if(!dogListening)return;const req=dogListening.id;dogListening=null;
+ try{window.FarmBridge?.cancelDogSpeech(req)}catch(_){}
+ adjustMusic();
+}
+function startDogSpeech(offline,feedback){
+ if(dogListening)return;
+ if(M.dogSleeping(dogHour())){feedback.textContent='小狗睡着啦，明早08:00再来练习。';return;}
+ if(!state.dog.foodDays){feedback.textContent='小狗肚子饿了，喂食后再来玩吧。';return;}
+ if(!window.FarmBridge||typeof FarmBridge.listenDog!=='function'){feedback.textContent='该设备当前无法启动安卓语音识别，请使用手动指令。';return;}
+ stopAudio();const id=String(Date.now())+String(++dogSpeechCounter%1000).padStart(3,'0');
+ dogListening={id,feedback,save:state};feedback.textContent='正在启动英语语音识别…';adjustMusic();
+ try{FarmBridge.listenDog(id,offline)}catch(_){dogListening=null;adjustMusic();feedback.textContent='启动失败，请尝试手动指令。';}
+}
+window.ranchDogSpeech=(id,status,msg,raw)=>{
+ const session=dogListening;if(!session||session.id!==id||session.save!==state||$('modal').hidden)return;
+ if(status==='listening'||status==='processing'){session.feedback.textContent=msg;return;}
+ dogListening=null;adjustMusic();
+ if(status!=='result'){session.feedback.textContent=msg;return;}
+ let candidates=[];try{candidates=JSON.parse(raw)}catch(_){}
+ const phrase=Array.isArray(candidates)?candidates.map(M.matchDogCommand).find(Boolean):null;
+ if(!phrase){session.feedback.textContent='没有听懂这个指令'+(candidates[0]?'（听到：'+String(candidates[0]).slice(0,80)+'）':'')+'。请选择下方四句中的一句再说。';return;}
+ const r=act(M.commandDog,[phrase,dogHour(),true]);openDog('识别到：'+phrase+' · '+r.text);
+};
+function openDog(message=''){
+ if(placingDecor)cancelPlacement();dateRefresh();const d=state.dog,level=M.dogLevel(state),sleep=M.dogSleeping(dogHour()),body=openModal(M.dogName(state)+' · 我的伙伴');
+ const row=E('div','dog-intro'),info=E('div','dog-intro-copy');
+ info.append(E('h3','',M.dogName(state)),E('p','dog-state',dogStatus()),button(d.name?'修改名字':'给小狗取名',()=>openDogName(false),'outline'));
+ row.append(sprite(d.command==='sit'?'dogSit':'dog'),info);body.append(row);
+ const stats=E('div','dog-status-grid');
+ const card=(heading,value,desc)=>{let e=E('div','dog-stat');e.append(E('small','',heading),E('b','',value),E('small','',desc));return e;};
+ stats.append(card('好感度','Lv.'+level+' · '+d.affinity+'/24','下一级 '+(level===3?'已满级':M.DOG_LEVELS[level+1]+' 点')),card('狗粮','剩余 '+d.foodDays+' 天','仓库 '+state.items.dogFood+' 袋'),card('每天寻回','🌾 '+(d.foodDays?level:0)+' 米粒',d.foodDays?'食物充足时':'饥饿暂停'),card('累计带回','🌾 '+d.totalFound,'最近结算 +'+d.lastReward));body.append(stats);
+ const track=E('div','track dog-track'),fill=E('i');fill.style.width=(d.affinity/24*100)+'%';track.append(fill);body.append(track);
+ if(d.rewardDay===state.lastDay&&d.lastReward)body.append(E('p','dog-reward','小狗带回了 '+d.lastReward+' 颗米粒，已放入你的钱包！'));
+ if(!d.foodDays)body.append(E('p','sheet-note',M.dogName(state)+'饿啦，不愿意玩耍。喂食后会恢复活力。'));
+ const feed=E('div','dog-actions');feed.append(button('购买狗粮 · 1金币',()=>{if(act(M.buy,['dogFood',1]).ok)openDog('狗粮已放入仓库。')},'outline',!canGold(1)),button(d.foodDays?'狗粮充足':'喂食 1袋 · 3天',()=>{if(act(M.feedDog,[]).ok)openDog()},'primary',!!d.foodDays||!state.items.dogFood));body.append(feed);
+ body.append(button(sleep?'小狗正在睡觉':d.petDay===state.lastDay?'再摸摸小狗':'摸摸小狗 · 好感 +1',()=>{if(act(M.petDog,[dogHour()]).ok)openDog()},'primary wide',sleep||!d.foodDays));
+ body.append(E('h3','world-list-title','英语语音指令'),E('p','sheet-note','选择本地麦克风后朗读下方任一句英语。每日首次正确识别可增加1点好感。'));
+ const cmd=E('div','dog-command-grid');for(const [phrase,v] of Object.entries(M.DOG_COMMANDS)){let e=E('div','dog-command');e.append(E('b','',phrase),E('small','',v.label));cmd.append(e)}body.append(cmd);
+ const feedback=E('p','dog-speech-feedback',message||'点击麦克风开始说话。');feedback.setAttribute('role','status');body.append(feedback);
+ body.append(button('🎙 本地英语语音识别',()=>startDogSpeech(true,feedback),'primary wide',sleep||!d.foodDays),button('停止语音识别',()=>{cancelDogSpeech();feedback.textContent='已停止。';},'outline wide'));
+ const net=E('div','dog-network');net.append(E('p','sheet-note','本地识别不可用？系统语音服务可能联网处理录音，需家长选择。游戏本身不保存或上传录音。'));
+ net.append(button('家长选择系统语音服务',()=>{if(dogListening)return;net.replaceChildren(E('p','sheet-note','确认允许手机的系统识别服务处理本次语音，服务可能联网。'),button('同意本次系统识别',()=>startDogSpeech(false,feedback),'primary wide'),button('取消',()=>openDog(),'outline wide'));},'outline wide',sleep||!d.foodDays));body.append(net);
+ body.append(E('p','sheet-note','手动指令（用于无需麦克风的互动，不计英语识别好感）'));
+ const manual=E('div','dog-command-grid');for(const [phrase,v] of Object.entries(M.DOG_COMMANDS))manual.append(button(v.label,()=>{if(act(M.commandDog,[phrase,dogHour(),false]).ok)openDog()},'outline',sleep||!d.foodDays&&v.action!=='home'));body.append(manual);
+ body.append(E('p','sheet-note','每天00:00结算前一日寻回的米粒。狗粮每个自然日消耗1天；饥饿每天降低2点好感，不会离开牧场；21:00回狗屋，08:00起床。'));
+}
+$('dogBtn').onclick=()=>openDog();
 function updateMerchantRibbon(){
  const o=M.currentMerchant(state),orders=M.outstandingOrders(state);
  const due=orders.find(x=>M.orderDeliverable(state,x));
@@ -235,6 +301,7 @@ $('cancelPlacement').onclick=cancelPlacement;
 function openCare(){
  dateRefresh();render();const body=openModal('牧场照料清单');
  const groups=[
+ ['小狗',[[M.dogName(state),state.dog.foodDays?'剩余 '+state.dog.foodDays+' 天狗粮':'需要狗粮',{type:'dog'}]]],
  ['农田',state.plots.map((p,i)=>['农田 '+(i+1)+(p.crop?' · '+M.crops[p.crop].label:''),!p.crop?'待播种':M.cropReady(p)?'可收获':p.watered===state.lastDay?'已浇水':'待浇水',{type:'plot',id:p.id}])],
  ['母鸡',state.hens.map((h,i)=>['母鸡 '+(i+1),(h.fed===state.lastDay?'已喂食':'待喂食')+(h.eggs?' · 可收蛋 '+h.eggs:''),{type:'hen',id:h.id}])],
  ['奶牛',state.cows.map((c,i)=>['奶牛 '+(i+1),(c.fed===state.lastDay?'已喂食':'待喂食')+(c.milk?' · 可收奶 '+c.milk+' 瓶':''),{type:'cow',id:c.id}])],
@@ -247,8 +314,8 @@ $('careBtn').onclick=openCare;$('reminderSettings').onclick=openReminder;$('farm
 $('zoomIn').onclick=()=>world.zoom(1.25);$('zoomOut').onclick=()=>world.zoom(0.8);$('mapOverview').onclick=()=>world.overview();
 $('farmCanvas').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openCare()}});
 let lastFocus=null;
-function openModal(title){if($('modal').hidden)lastFocus=document.activeElement;$('modalTitle').textContent=title;$('modalBody').replaceChildren();$('modal').hidden=false;document.body.classList.add('modal-open');$('closeModal').focus();return $('modalBody');}
-function closeModal(){if($('modal').hidden)return false;$('modal').hidden=true;document.body.classList.remove('modal-open');if(lastFocus&&lastFocus.focus)lastFocus.focus();return true;}
+function openModal(title){cancelDogSpeech();if($('modal').hidden)lastFocus=document.activeElement;$('modalTitle').textContent=title;$('modalBody').replaceChildren();$('modal').hidden=false;document.body.classList.add('modal-open');$('closeModal').focus();return $('modalBody');}
+function closeModal(){cancelDogSpeech();if($('modal').hidden)return false;$('modal').hidden=true;document.body.classList.remove('modal-open');if(lastFocus&&lastFocus.focus)lastFocus.focus();return true;}
 window.closeRanchPopup=closeModal;$('closeModal').onclick=closeModal;$('modal').onclick=e=>{if(e.target===$('modal'))closeModal()};document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});
 function openSeeds(id){let body=openModal('选择种子');body.append(E('p','sheet-note','播种需要1个种子，播种当天记得浇水。'));let grid=E('div','seed-select');for(const key of Object.keys(M.crops)){let c=M.crops[key],res=M.RES[c.seed],n=state.items[c.seed];let el=E('div','market-card');el.append(sprite(res.art),E('h3','',res.name),E('div','stock',c.days+' 天 · 收 '+c.yield+' 个'),E('div','stock','拥有 '+n+' 个'),button(n?'播种':'种子不足',()=>{const r=act(M.plant,[id,key],id);if(r.ok)closeModal()},'primary wide',!n));grid.append(el)}body.append(grid,button('前往市场兑换种子',()=>{closeModal();showPage('market','buy')},'outline wide'));}
 function openReminder(){let body=openModal('牧场提醒');if(dev)body.append(E('p','sheet-note','测试模式：仅测试此页面及设置，不触发手机真实通知。'));let row=E('div','sheet-row');row.append(E('b','','手机每日提醒'));let enabled=state.notification.enabled;let toggle=button(' ',()=>{enabled=!enabled;toggle.classList.toggle('on',enabled);toggle.setAttribute('aria-checked',String(enabled))},'switch'+(enabled?' on':''));toggle.setAttribute('role','switch');toggle.setAttribute('aria-label','开启每日提醒');toggle.setAttribute('aria-checked',String(enabled));row.append(toggle);body.append(row);
@@ -316,10 +383,10 @@ function renderReview(list){
  }
  box.append(card);
 }
-function updateDayPhase(){const night=nightNow();document.body.classList.toggle('ranch-night',night);$('dayPhase').textContent=dev&&dev.phase!=='auto'?(night?'🌙 测试夜晚':'☀️ 测试白天'):(night?'🌙 夜晚 · 18:00 – 08:00':'☀️ 白天 · 08:00 – 18:00');}
+function updateDayPhase(){const night=nightNow();if(state.dog)updateDogRibbon();document.body.classList.toggle('ranch-night',night);$('dayPhase').textContent=dev?.dogHour!=null?((night?'🌙':'☀️')+' 测试 '+String(dogHour()).padStart(2,'0')+':00'):dev&&dev.phase!=='auto'?(night?'🌙 测试夜晚':'☀️ 测试白天'):(night?'🌙 夜晚 · 18:00 – 08:00':'☀️ 白天 · 08:00 – 18:00');}
 const bgm=new Audio('music/ranch-bgm.mp3');bgm.loop=true;bgm.preload='auto';
 let audioUnlocked=false,appPaused=false,ducked=false;
-function adjustMusic(){const enabled=state.music.enabled&&!document.hidden&&!appPaused;bgm.volume=Math.max(0,Math.min(1,state.music.volume/100*(ducked ? 0.10 : 1)*.5));if(!enabled){bgm.pause();return}if(audioUnlocked&&bgm.paused)bgm.play().catch(()=>{});}
+function adjustMusic(){const enabled=state.music.enabled&&!document.hidden&&!appPaused&&!dogListening;bgm.volume=Math.max(0,Math.min(1,state.music.volume/100*(ducked ? 0.10 : 1)*.5));if(!enabled){bgm.pause();return}if(audioUnlocked&&bgm.paused)bgm.play().catch(()=>{});}
 function unlockMusic(){audioUnlocked=true;adjustMusic();}
 document.addEventListener('pointerdown',unlockMusic,{passive:true});document.addEventListener('keydown',unlockMusic);
 window.ranchAppPause=()=>{appPaused=true;stopAudio();adjustMusic()};window.ranchAppResume=()=>{appPaused=false;updateDayPhase();adjustMusic();if(dateRefresh())render()};
@@ -329,7 +396,7 @@ function openMusic(){const body=openModal('背景音乐');const info=E('p','shee
  body.append(info,row,bar,button('完成',closeModal,'primary wide'));
 }
 $('musicSettings').onclick=openMusic;
-function openData(){const body=openModal('备份与恢复');if(dev){body.append(E('p','sheet-note','测试数据与正式存档隔离。请先退出开发者测试后，再导入或导出正式存档。'),button('返回测试面板',openDevPanel,'primary wide'));return;}body.append(E('p','sheet-note','备份包含米粒、金币、词库进度、错词、动物、农田、图鉴、装饰、商人订单与英语对话进度、库存与设置。请把 JSON 保存到手机“下载”文件夹或云盘，不要只放在应用内部。导入将替换当前存档，请优先导出当前数据。'),button('导出存档 JSON',exportBackup,'primary wide'),button('导入存档 JSON',()=>{if(window.FarmBridge&&FarmBridge.importBackup)FarmBridge.importBackup();else $('backupPicker').click()},'outline wide'));}
+function openData(){const body=openModal('备份与恢复');if(dev){body.append(E('p','sheet-note','测试数据与正式存档隔离。请先退出开发者测试后，再导入或导出正式存档。'),button('返回测试面板',openDevPanel,'primary wide'));return;}body.append(E('p','sheet-note','备份包含米粒、金币、词库进度、错词、动物、农田、图鉴、装饰、商人订单与英语对话进度、小狗及好感、狗粮、库存与设置。请把 JSON 保存到手机“下载”文件夹或云盘，不要只放在应用内部。导入将替换当前存档，请优先导出当前数据。'),button('导出存档 JSON',exportBackup,'primary wide'),button('导入存档 JSON',()=>{if(window.FarmBridge&&FarmBridge.importBackup)FarmBridge.importBackup();else $('backupPicker').click()},'outline wide'));}
 $('dataSettings').onclick=openData;
 function exportBackup(){if(dev){toast('请退出测试再导出正式存档',true);return;}dateRefresh();store();const raw=M.makeBackup(state);if(window.FarmBridge&&FarmBridge.exportBackup){FarmBridge.exportBackup(raw);return}const a=E('a');a.href=URL.createObjectURL(new Blob([raw],{type:'application/json'}));a.download='英语牧场存档-'+M.dateKey()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
 window.ranchBackupResult=(ok,msg)=>toast(msg,!ok);
@@ -358,11 +425,12 @@ function renderMarket(){
   }return;
  }
  for(const [key,v] of Object.entries(M.RES)){
+  if(tab==='buy'&&v.goldCost)make(v.art,v.name,'🪙 '+v.goldCost+' 金币','拥有 '+state.items[key]+' 袋 · 每袋3天',[button('购买 1',()=>act(M.buy,[key,1]),'primary',!canGold(v.goldCost))]);
   if(tab==='buy'&&v.cost)make(v.art,v.name,'🌾 '+v.cost+' 米粒','拥有 '+state.items[key],[button('兑换 1',()=>act(M.buy,[key,1]))]);
   if(tab==='sell'&&v.sale)make(v.art,v.name,'🪙 '+v.sale+' 金币 / 个','拥有 '+state.items[key],[button('卖 1',()=>act(M.sell,[key,1]),'primary',!state.items[key]),button('卖全部',()=>act(M.sell,[key,state.items[key]]),'outline',!state.items[key])]);
  }
 }
-function renderBag(){$('bagRice').textContent=state.rice;$('bagGold').textContent=state.gold;let res=$('bagItems'),goods=$('bagGoods');res.replaceChildren();goods.replaceChildren();for(const [k,v] of Object.entries(M.RES)){const item=E('div','bag-item '+(state.items[k]?'':'empty'));item.append(sprite(v.art),E('div','name',v.name),E('b','',state.items[k]));(v.cost?res:goods).append(item);}}
+function renderBag(){$('bagRice').textContent=state.rice;$('bagGold').textContent=state.gold;let res=$('bagItems'),goods=$('bagGoods');res.replaceChildren();goods.replaceChildren();for(const [k,v] of Object.entries(M.RES)){const item=E('div','bag-item '+(state.items[k]?'':'empty'));item.append(sprite(v.art),E('div','name',v.name),E('b','',state.items[k]));(v.cost||v.goldCost?res:goods).append(item);}}
 document.querySelectorAll('.bottom-nav button').forEach(b=>b.onclick=()=>showPage(b.dataset.page));document.querySelectorAll('#marketTabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;renderMarket()});$('farmLearn').onclick=()=>showPage('learn');$('bagMarket').onclick=()=>showPage('market');
 document.addEventListener('visibilitychange',()=>{if(document.hidden){world.setActive(false);stopAudio();adjustMusic();store()}else{dateRefresh();render();updateDayPhase();adjustMusic()}});setInterval(()=>{updateDayPhase();if(dateRefresh())render()},1000);
 function purchaseExpansion(key){
@@ -371,7 +439,7 @@ function purchaseExpansion(key){
  if(key==='barn'){showPage('farm');world.focusArea('barn',state.barns[state.barns.length-1].id);}
  return r;
 }
-function resetQuiz(){quizStage='listen';quizKey='';heard=false;reviewKey='';reviewStage='listen';reviewHeard=false;stopAudio();}
+function resetQuiz(){cancelDogSpeech();quizStage='listen';quizKey='';heard=false;reviewKey='';reviewStage='listen';reviewHeard=false;stopAudio();}
 function startDev(){
  if(placingDecor)cancelPlacement();dateRefresh();store();realState=state;dev=D.create(state);state=dev.state;
  resetQuiz();render();openDevPanel();toast('开发者测试：正式存档已隔离');
@@ -426,9 +494,14 @@ function openDevPanel(){
  const merchant=E('div','dev-grid');
  function merchantTest(fn){const r=fn(dev);resetQuiz();render();openDevPanel();toast(r.text||'已模拟周末',r.ok===false);}
  merchant.append(button('模拟商人来访',()=>merchantTest(D.merchantWeekend),'outline'),button('打开商人页面',openMerchant,'outline'),button('直接答对本周对话',()=>merchantTest(D.merchantQuiz),'outline'),button('一键备齐订单',()=>merchantTest(D.merchantFill),'outline'),button('跳转交货周末',()=>merchantTest(D.merchantDelivery),'outline'),button('下一次来访',()=>devAction(()=>{M.advance(state,M.nextWeekend(state.lastDay));},'已跳至下一次商人来访'),'outline'));body.append(merchant);
+ body.append(E('h3','world-list-title','小狗系统测试'),E('p','sheet-note','模拟小狗状态：当前 '+dogHour()+':00 · '+dogStatus()+'。用“模拟下一天”检查每日寻回米粒与粮食消耗。'));
+ const dog=E('div','dev-grid');
+ dog.append(button('打开小狗互动',()=>openDog(),'outline'),button('补足3天狗粮',()=>devAction(()=>D.dogTestFood(dev,3),'狗粮已补足'),'outline'),button('模拟缺粮',()=>devAction(()=>D.dogTestFood(dev,0),'小狗现在饥饿'),'outline'),button('补10袋狗粮',()=>devAction(()=>state.items.dogFood+=10),'outline'),button('模拟08:00',()=>devAction(()=>D.setDogHour(dev,8)),'outline'),button('模拟20:00',()=>devAction(()=>D.setDogHour(dev,20)),'outline'),button('模拟21:00',()=>devAction(()=>D.setDogHour(dev,21)),'outline'),button('恢复实际时间',()=>devAction(()=>{D.setDogHour(dev,null);D.setPhase(dev,'auto');}),'outline'));
+ for(let n=0;n<=3;n++)dog.append(button('好感 Lv.'+n,()=>devAction(()=>D.dogTestLevel(dev,n),'好感度已设置'),'outline'));
+ for(const phrase of Object.keys(M.DOG_COMMANDS))dog.append(button('识别：'+phrase,()=>devAction(()=>{const r=D.dogTestVoice(dev,phrase);toast(r.text,!r.ok);}), 'outline'));body.append(dog);
  body.append(E('h3','world-list-title','测试存档'),button('恢复正式存档的测试副本',()=>resetDev(false),'outline wide'),button('建立全新测试牧场',()=>resetDev(true),'outline wide'),button('修改开发者密码',openChangePin,'outline wide'),button('退出测试 · 恢复正式存档',endDev,'dev-exit wide'));
 }
 let versionTaps=0,lastVersionTap=0;
 $('versionLabel').onclick=()=>{const now=Date.now();if(now-lastVersionTap>900)versionTaps=0;lastVersionTap=now;if(++versionTaps>=7){versionTaps=0;openDevLogin();}};
 $('devBadge').onclick=openDevPanel;
-hydrate();store();render();updateDayPhase();adjustMusic();
+hydrate();store();render();updateDayPhase();adjustMusic();if(!state.dog.name)openDogName(true);

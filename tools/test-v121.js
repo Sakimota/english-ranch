@@ -17,7 +17,7 @@ ok(D.act(d,M.expand,['pond']));ok(D.act(d,M.stock,[s.ponds[0].id]));A.equal(s.po
 D.setFlag(d,'animals',false);ok(D.act(d,M.feedCow,[s.cows[0].id]));A.equal(s.cows[0].milk,0);
 D.nextDay(d);A.equal(s.lastDay,'2026-12-28');A.equal(s.cows[0].growth,1);A.ok(M.cropReady(s.plots[0]));
 D.unlockCatalog(d);D.unlockDecor(d);A.equal(Object.keys(s.catalog).length,6);A.equal(Object.values(s.decorPositions).filter(Boolean).length,11);
-D.wrongOne(d,B);A.equal(M.reviewList(s,B).length,1);D.setFlag(d,'learning',true);ok(D.learnOne(d,B));A.equal(D.learnAll(d,B),9);A.equal(s.daily.done.length,10);A.equal(s.rice,10);
+D.wrongOne(d,B);A.equal(M.reviewList(s,B).length,1);D.setFlag(d,'learning',true);ok(D.learnOne(d,B));A.equal(D.learnAll(d,B),9);A.equal(s.daily.done.length,10);A.equal(s.rice,10+s.dog.totalFound);
 D.setPhase(d,'night');A.equal(D.isNight(d,new Date(2026,11,27,12)),true);D.setPhase(d,'day');A.equal(D.isNight(d,new Date(2026,11,27,23)),false);D.setPhase(d,'auto');A.equal(D.isNight(d,new Date(2026,11,27,23)),true);
 D.setFlag(d,'free',false);no(D.act(d,M.expand,['barn']));A.equal(s.gold,0);
 A.equal(JSON.stringify(original),snapshot);
