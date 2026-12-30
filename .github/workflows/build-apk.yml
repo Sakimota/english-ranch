@@ -17,7 +17,7 @@ jobs:
         run: node tools/check-voice-assets.js
 
       - name: Run game model regression tests
-        run: node tools/test-game.js && node tools/test-v12.js && node tools/test-v121.js && node tools/test-v122.js && node tools/test-v13.js && node tools/test-v14.js && node tools/test-ui-v14.js && node tools/test-v141.js
+        run: node tools/test-game.js && node tools/test-v12.js && node tools/test-v121.js && node tools/test-v122.js && node tools/test-v13.js && node tools/test-v14.js && node tools/test-ui-v14.js && node tools/test-v141.js && node tools/test-v142.js
 
       - name: Test offline model staging and APK checks
         run: python3 tools/test-offline-model.py
