@@ -135,3 +135,28 @@ body.farm-mode .farm-shortcut{min-width:0;min-height:42px;flex:1 1 0;white-space
 .dog-speech-feedback{font-size:13px;background:#f5eddb;padding:9px;border-radius:10px;margin-top:12px;min-height:36px;line-height:1.45}
 .dog-network{border-top:1px solid #e7d9bb;margin-top:12px}.dog-network .wide{margin-top:0}
 @media(max-width:350px){.farm-companions .merchant-ribbon small{display:none}.dog-ribbon{flex-basis:41%}.dog-intro .art{width:82px;min-width:82px}}
+
+/* Voice-only bottom sheet: reserve visible live-map area, rather than obscuring it. */
+body.dog-voice-open{--voice-pane:clamp(250px,46dvh,420px)}
+body.dog-voice-open main{padding-bottom:calc(var(--voice-pane) + 8px)!important}
+body.dog-voice-open .farm-hud,body.dog-voice-open .farm-companions,body.dog-voice-open .farm-tools,body.dog-voice-open .bottom-nav,body.dog-voice-open #devBadge,body.dog-voice-open .world-controls,body.dog-voice-open .world-key{display:none!important}
+.modal.dog-voice-modal{background:transparent;align-items:flex-end;padding:0 8px 8px;animation:none}
+.dog-voice-modal .sheet{height:var(--voice-pane);max-height:var(--voice-pane);border-radius:22px;box-shadow:0 -3px 16px #584a3230}
+.dog-voice-modal .sheet-head{padding:6px 13px}.dog-voice-modal .sheet-head h2{font-size:17px}
+.dog-voice-modal .sheet-body{padding:9px 12px 12px}
+.dog-voice-commands{margin-top:0;gap:5px}.dog-voice-commands .dog-command{padding:7px 8px}
+.dog-voice-commands .dog-command b{font-size:15px;white-space:normal}.dog-voice-commands .dog-command small{margin-top:2px}
+.dog-voice-modal .dog-speech-feedback{margin-top:7px;min-height:30px;padding:7px 9px}
+.dog-voice-controls{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px;margin-top:8px}
+.dog-voice-controls button{padding:9px 12px;min-height:40px;font-size:13px}
+.dog-voice-note{color:var(--muted);font-size:11px;text-align:center;margin-top:7px}
+@media(max-height:570px){body.dog-voice-open{--voice-pane:48dvh}.dog-voice-modal .sheet-body{padding:6px 10px}}
+/* Inline, natural English spacing. Whole target word stays together. */
+.merchant-reply{display:block;text-align:left;font-size:17px;line-height:1.8;padding:10px 12px;overflow-wrap:normal}
+.merchant-prefix{white-space:normal;font-weight:650;font-size:inherit}
+.merchant-letters{display:inline-flex;flex-wrap:nowrap;align-items:center;gap:1px;vertical-align:middle;white-space:nowrap;max-width:100%}
+.merchant-letters span{display:inline-block;width:auto;min-width:0;height:auto;padding:0;font-size:inherit;line-height:1.25}
+.merchant-letters input{width:clamp(18px,5.8vw,23px);min-width:0;height:34px;font-size:16px;padding:1px 0}
+.steps span{flex:1;text-align:center;white-space:nowrap}.read-feedback{min-height:38px}
+
+body.dog-voice-open .toast{display:none}

@@ -260,19 +260,43 @@ const dayOfWeek=day=>dateFromKey(day).getDay();
 const weekendKey=day=>dayOfWeek(day)===6?day:dayOfWeek(day)===0?shiftDate(day,-1):null;
 const nextWeekend=day=>shiftDate(day,(6-dayOfWeek(day)+7)%7||7);
 const cropCycleCost=k=>RES[crops[k].seed].cost+(crops[k].days-1)*RES.water.cost;
-const RECIPES=[[4,5,3],[6,2,4],[8,2,3],[2,8,2],[0,8,3],[10,5,0],[4,2,5],[0,5,5]];
-// Every recipe is exactly 50 rice at current seed and watering prices, full harvest batches.
-function buildOrder(week){
- const keys=['corn','tomato','apple'],recipe=RECIPES[hash(week+'|recipe')%RECIPES.length];
- const items=Object.fromEntries(keys.map((k,i)=>[k,recipe[i]*crops[k].yield]).filter(([k,n])=>n>0));
+const MERCHANT_RICE_COST=35;
+const LEGACY_RECIPES=[[4,5,3],[6,2,4],[8,2,3],[2,8,2],[0,8,3],[10,5,0],[4,2,5],[0,5,5]];
+const RECIPES=[[1,2,4],[3,2,3],[5,2,2],[7,2,1],[1,5,2],[3,5,1],[5,5,0],[9,2,0]];
+const ORDER_KEYS=['corn','tomato','apple'];
+const recipeCost=r=>r.reduce((v,n,i)=>v+n*cropCycleCost(ORDER_KEYS[i]),0);
+// Legacy pending orders can be reduced without requiring any NEW crop or changing
+// the crop used in the existing English answer. Zero-corn orders have even cost;
+// in that case use 34 rather than add corn just to reach 35.
+function reducedRecipe(week,old){
+ let choices=[],best=0,first=old.findIndex(n=>n>0);
+ for(let a=0;a<=old[0];a++)for(let b=0;b<=old[1];b++)for(let c=0;c<=old[2];c++){
+  const r=[a,b,c],cost=recipeCost(r);if(cost>MERCHANT_RICE_COST||r[first]===0)continue;
+  if(cost>best){best=cost;choices=[];}if(cost===best)choices.push(r);
+ }
+ return choices[hash(week+'|reduced')%choices.length];
+}
+// New orders use exactly 35 rice in complete harvest batches; legacy recipes
+// remain available solely to validate backups and reduce unfinished old orders.
+function buildOrder(week,mode='new'){
+ const previous=LEGACY_RECIPES[hash(week+'|recipe')%LEGACY_RECIPES.length];
+ const recipe=mode==='legacy'?previous:mode==='reduced'?reducedRecipe(week,previous):RECIPES[hash(week+'|recipe')%RECIPES.length];
+ const items=Object.fromEntries(ORDER_KEYS.map((k,i)=>[k,recipe[i]*crops[k].yield]).filter(([k,n])=>n>0));
  const base=Object.entries(items).reduce((v,[k,n])=>v+n*RES[k].sale,0);
  const low=Math.ceil(base*1.2),high=Math.floor(base*1.3);
  const payout=low+hash(week+'|price')%(high-low+1);
- return {week,items,riceCost:recipe.reduce((v,n,i)=>v+n*cropCycleCost(keys[i]),0),base,payout,deliveryStart:shiftDate(week,7),deliveryEnd:shiftDate(week,8),accepted:false,delivered:false,quiz:{index:0,errors:0,failed:false,rewarded:false}};
+ return {week,items,riceCost:recipeCost(recipe),base,payout,deliveryStart:shiftDate(week,7),deliveryEnd:shiftDate(week,8),accepted:false,delivered:false,quiz:{index:0,errors:0,failed:false,rewarded:false}};
 }
 function syncMerchant(s){
  if(!s.merchant||!s.merchant.visits)s.merchant={visits:{}};
  const week=weekendKey(s.lastDay);
+ // Reduce only actionable old orders, leaving completed/expired history intact.
+ for(const [key,o] of Object.entries(s.merchant.visits)){
+  if(o.riceCost===50&&!o.delivered&&(key===week||o.accepted&&s.lastDay<=o.deliveryEnd)){
+   const smaller=buildOrder(key,'reduced');
+   Object.assign(o,{items:smaller.items,riceCost:smaller.riceCost,base:smaller.base,payout:smaller.payout});
+  }
+ }
  if(week&&!s.merchant.visits[week])s.merchant.visits[week]=buildOrder(week);
  return week?s.merchant.visits[week]:null;
 }
@@ -379,8 +403,8 @@ function parseBackup(raw,books){
   if(!s.merchant||!s.merchant.visits||typeof s.merchant.visits!=='object'||Array.isArray(s.merchant.visits))throw Error('商人存档无效');
   for(const [week,o] of Object.entries(s.merchant.visits)){
    if(!validDate(week)||weekendKey(week)!==week||week>s.lastDay||!o||o.week!==week)throw Error('商人日期无效');
-   const expected=buildOrder(week),q=o.quiz;
-   if(JSON.stringify(o.items)!==JSON.stringify(expected.items)||o.base!==expected.base||o.payout!==expected.payout||o.riceCost!==50||o.deliveryStart!==expected.deliveryStart||o.deliveryEnd!==expected.deliveryEnd||typeof o.accepted!=='boolean'||typeof o.delivered!=='boolean'||!q||!Number.isInteger(q.index)||q.index<0||q.index>3||!Number.isInteger(q.errors)||q.errors<0||q.errors>3||typeof q.failed!=='boolean'||typeof q.rewarded!=='boolean'||q.failed!==(q.errors===3)||q.rewarded!==(q.index===3)||q.failed&&q.rewarded||o.accepted&&!merchantQuizDone(o)||o.delivered&&(!o.accepted||s.lastDay<o.deliveryStart))throw Error('商人订单数据无效');
+   const expected=['new','legacy','reduced'].map(mode=>buildOrder(week,mode)).find(e=>JSON.stringify(o.items)===JSON.stringify(e.items)&&o.base===e.base&&o.payout===e.payout&&o.riceCost===e.riceCost&&o.deliveryStart===e.deliveryStart&&o.deliveryEnd===e.deliveryEnd),q=o.quiz;
+   if(!expected||typeof o.accepted!=='boolean'||typeof o.delivered!=='boolean'||!q||!Number.isInteger(q.index)||q.index<0||q.index>3||!Number.isInteger(q.errors)||q.errors<0||q.errors>3||typeof q.failed!=='boolean'||typeof q.rewarded!=='boolean'||q.failed!==(q.errors===3)||q.rewarded!==(q.index===3)||q.failed&&q.rewarded||o.accepted&&!merchantQuizDone(o)||o.delivered&&(!o.accepted||s.lastDay<o.deliveryStart))throw Error('商人订单数据无效');
   }
  }else{
   if(!validFlags(s.decorOwned,s.rulesVersion===3?DECOR:{...DECOR,stones:true}))throw Error('装饰数据无效');
@@ -402,6 +426,6 @@ function todo(s){
  cow:s.cows.filter(c=>c.fed!==s.lastDay).length,
  harvest:s.plots.filter(cropReady).length+s.hens.filter(h=>h.eggs>0).length+fishList(s).filter(p=>p.growth>=3).length+s.cows.filter(c=>c.milk>0).length};
 }
-const api={DOG_COMMANDS,DOG_LEVELS,newDog,dogName,dogLevel,dogSleeping,dogMode,renameDog,feedDog,petDog,matchDogCommand,commandDog,DECOR_LIMITS,decorKey,decorCount,decorInstance,decorInstances,ownsDecor,weekendKey,nextWeekend,shiftDate,syncMerchant,currentMerchant,outstandingOrders,orderDeliverable,orderReady,orderBonus,merchantQuestions,merchantBlanks,merchantQuizDone,answerMerchant,acceptOrder,deliverOrder,buildOrder,itemEnglish,LIMITS,capacityReason,fishList,feedPond,catchPond,farmGeometry,decorSpots,validDecorSpots,defaultDecorSpot,decorType,RES,EXPANSION,crops,DECOR,CATALOG,cropTarget,cropReady,cropYield,cropArt,needsWater,cowCapacity,feedCow,collectMilk,buyDecor,placeDecor,dateKey,newState,init,advance,buy,sell,expand,plant,water,harvest,feedHen,collectEgg,stock,feedFish,catchFish,currentWord,blanks,learn,reviewList,review,isNight,makeBackup,parseBackup,todo};
+const api={MERCHANT_RICE_COST,DOG_COMMANDS,DOG_LEVELS,newDog,dogName,dogLevel,dogSleeping,dogMode,renameDog,feedDog,petDog,matchDogCommand,commandDog,DECOR_LIMITS,decorKey,decorCount,decorInstance,decorInstances,ownsDecor,weekendKey,nextWeekend,shiftDate,syncMerchant,currentMerchant,outstandingOrders,orderDeliverable,orderReady,orderBonus,merchantQuestions,merchantBlanks,merchantQuizDone,answerMerchant,acceptOrder,deliverOrder,buildOrder,itemEnglish,LIMITS,capacityReason,fishList,feedPond,catchPond,farmGeometry,decorSpots,validDecorSpots,defaultDecorSpot,decorType,RES,EXPANSION,crops,DECOR,CATALOG,cropTarget,cropReady,cropYield,cropArt,needsWater,cowCapacity,feedCow,collectMilk,buyDecor,placeDecor,dateKey,newState,init,advance,buy,sell,expand,plant,water,harvest,feedHen,collectEgg,stock,feedFish,catchFish,currentWord,blanks,learn,reviewList,review,isNight,makeBackup,parseBackup,todo};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Ranch=api;
 })(typeof window!=='undefined'?window:globalThis);

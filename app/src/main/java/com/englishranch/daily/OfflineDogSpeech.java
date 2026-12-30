@@ -34,18 +34,19 @@ final class OfflineDogSpeech {
     private volatile Ticket active;
     private volatile boolean destroyed;
     private static final class Ticket {
-        final String id;
+        final String id,grammar;
+        final boolean reading;
         volatile boolean cancelled;
-        Ticket(String id) { this.id=id; }
+        Ticket(String id,String grammar,boolean reading) { this.id=id;this.grammar=grammar;this.reading=reading; }
     }
     OfflineDogSpeech(Context context, Listener listener) {
         this.context=context.getApplicationContext();
         this.listener=listener;
     }
-    void start(String id) {
+    void start(String id, String grammar, boolean reading) {
         cancel();
         if (destroyed) return;
-        Ticket t=new Ticket(id);
+        Ticket t=new Ticket(id,grammar,reading);
         active=t;
         status(t,"loading","正在加载内置英语识别模型，首次使用请稍候…",null,false);
         worker.execute(()->recognize(t));
@@ -131,14 +132,14 @@ final class OfflineDogSpeech {
         if(record.getState()!=AudioRecord.STATE_INITIALIZED){record.release();return null;}
         return record;
     }
-    private String phrase(String result,int voicedSamples) throws Exception {
+    private String phrase(String result,int voicedSamples,boolean reading) throws Exception {
         JSONObject obj=new JSONObject(result);
         String text=obj.optString("text","");
         JSONArray entries=obj.optJSONArray("result");
         if(entries==null)return null;
         String[] words=new String[entries.length()];double[] conf=new double[entries.length()];
         for(int i=0;i<entries.length();i++){JSONObject w=entries.getJSONObject(i);words[i]=w.optString("word","");conf[i]=w.optDouble("conf",0);}
-        return DogCommandPolicy.accept(text,words,conf,voicedSamples);
+        return reading ? WordSpeechPolicy.accept(text,words,conf,voicedSamples) : DogCommandPolicy.accept(text,words,conf,voicedSamples);
     }
     private void recognize(Ticket t){
         AudioRecord record=null;
@@ -152,7 +153,7 @@ final class OfflineDogSpeech {
                 model=new Model(directory.getAbsolutePath());
             }
             if(!live(t))return;
-            recognizer=new Recognizer(model,(float)RATE,DogCommandPolicy.GRAMMAR);
+            recognizer=new Recognizer(model,(float)RATE,t.grammar);
             recognizer.setWords(true);
             int minimum=AudioRecord.getMinBufferSize(RATE,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT);
             if(minimum<=0)throw new IOException("audio format not supported");
@@ -163,7 +164,7 @@ final class OfflineDogSpeech {
             if(!live(t))return;
             record.startRecording();
             if(record.getRecordingState()!=AudioRecord.RECORDSTATE_RECORDING)throw new IOException("microphone refused");
-            status(t,"listening","正在聆听（离线），请说出一句英文口令。",null,false);
+            status(t,"listening",t.reading?"正在聆听（离线），请读出单词。":"正在聆听（离线），请说出一句英文口令。",null,false);
             short[] pcm=new short[1600];
             int voicedSamples=0;
             long deadline=SystemClock.elapsedRealtime()+LISTEN_MS;
@@ -178,20 +179,20 @@ final class OfflineDogSpeech {
                     String result=recognizer.getResult();
                     String raw=new JSONObject(result).optString("text","").trim();
                     if(!raw.isEmpty()){
-                        accepted=phrase(result,voicedSamples);
-                        if(accepted==null)problem="没有听清这条指令，请慢一点再说一次。";
+                        accepted=phrase(result,voicedSamples,t.reading);
+                        if(accepted==null)problem="没有听清，请慢一点再读一次。";
                         break;
                     }
                     voicedSamples=0;
                 }
             }
             if(live(t)&&accepted==null&&problem==null){
-                accepted=phrase(recognizer.getFinalResult(),voicedSamples);
-                if(accepted==null)problem="没有听清指令，请在安静环境下再试一次。";
+                accepted=phrase(recognizer.getFinalResult(),voicedSamples,t.reading);
+                if(accepted==null)problem="没有听清，请在安静环境下再试一次。";
             }
         }catch(SecurityException e){problem="请在手机设置中允许麦克风权限。";}
         catch(InterruptedException e){Thread.currentThread().interrupt();problem="识别已停止。";}
-        catch(LinkageError e){problem="内置识别引擎与当前设备不兼容，请使用手动指令。";}
+        catch(LinkageError e){problem="内置识别引擎与当前设备不兼容。";}
         catch(Exception e){problem="内置模型或麦克风初始化失败，请重试；若仍失败，请重新编译含模型的APK。";}
         finally{
             // PCM is used only in RAM; no audio file is created. Always release recorder
@@ -201,6 +202,6 @@ final class OfflineDogSpeech {
         }
         if(!live(t))return;
         if(accepted!=null)status(t,"result","识别完成",accepted,true);
-        else status(t,"error",problem==null?"没有听清指令，请再试一次。":problem,null,true);
+        else status(t,"error",problem==null?"没有听清，请再试一次。":problem,null,true);
     }
 }

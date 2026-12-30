@@ -202,7 +202,7 @@ function layout(s,placement=null){
  const nextPlot={x:18+s.plots.length%2*65,y:151+Math.floor(s.plots.length/2)*69,w:59,h:48,type:'expandPlot'};
  const nextPond=ponds.length?null:{x:187,y:237,w:111,h:76,type:'expandPond'};
  const barns=s.barns.map(b=>({type:'barn',id:b.id,index:0,x:24,y:baseHeight+10,w:90,h:63,zone:{x:187,y:baseHeight+8,w:116,h:74}}));
- const nextBarn=barns.length?null:{type:'expandBarn',x:136,y:baseHeight-82,w:48,h:39};
+ const nextBarn=barns.length?null:{type:'expandBarn',x:117,y:baseHeight-91,w:26,h:42};
  const decorSpots=M.decorSpots(s,placement),decorItems=Object.entries(s.decorPositions||{}).filter(([instance,id])=>id&&M.DECOR[M.decorKey(instance)]).map(([instance,id])=>({...decorSpots.find(v=>v.id===id),key:M.decorKey(instance),instance})).filter(v=>v.id);
  return{width:W,height,baseHeight,doghouse:{type:'doghouse',x:10,y:123,w:28,h:22},yard,henCount:s.hens.length,plots,ponds,nextPlot,nextPond,nextBarn,barns,decorSpots,decorItems,house:{type:'house',x:25,y:24,w:86,h:70},coop:{type:'coop',x:213,y:30,w:62,h:60}};
 }
@@ -239,15 +239,7 @@ function draw(ctx,s,t,view,camera,effects=[],night=(new Date().getHours()<8||new
  if(visible(y+10,28)){R(ctx,274,y+13,23,11,'#8c6b44');R(ctx,275,y+14,21,7,'#cfb576');R(ctx,277,y+15,17,3,'#e8c97f');for(let i=0;i<6;i++)R(ctx,278+i*3,y+17-(i%2),1,1,'#bd975b');R(ctx,275,y+21,21,2,'#9d7947');}
  const hits=[l.house,l.coop];
  if(s.dog&&visible(123,28)){dogHouse(ctx,12,124);hits.push(l.doghouse);}
- if(M.weekendKey(s.lastDay)&&visible(94,34)){
-  const x=119,y=119;shadow(ctx,x-8,y+2,18,4);
-  // straw-hatted visiting merchant, a produce basket and subtle idle movement
-  const bob=Math.sin(t*2.5)>.7?1:0;
-  R(ctx,x-6,y-20-bob,13,3,'#9a794a');R(ctx,x-4,y-25-bob,9,6,'#d6b66f');R(ctx,x-9,y-20-bob,18,2,'#b89152');
-  R(ctx,x-4,y-17-bob,9,7,'#efc59a');R(ctx,x+1,y-15-bob,1,1,'#705241');R(ctx,x-5,y-10-bob,11,10,'#7f9562');R(ctx,x-2,y-10-bob,5,9,'#b78c53');
-  R(ctx,x-4,y,3,4,'#76593d');R(ctx,x+2,y,3,4,'#76593d');R(ctx,x+6,y-8,9,8,'#a77b4a');R(ctx,x+7,y-10,7,3,'#648c49');R(ctx,x+9,y-10,3,3,'#cc644a');
-  bubble(ctx,x,y-27,'ready',t);hits.push({type:'merchant',x:x-12,y:y-34,w:29,h:40});
- }
+
 
  // farming section, two plots per row, open land becomes plots as acquired
  for(let i=0;i<l.plots.length;i++){const p=l.plots[i];if(visible(p.y-18,p.h+30)){plot(ctx,p,s.plots[i],t,s.lastDay);hits.push(p)}}
@@ -292,6 +284,17 @@ function draw(ctx,s,t,view,camera,effects=[],night=(new Date().getHours()<8||new
   else if(dp.mode==='hungry'){bubble(ctx,dp.x,dp.y-22,'feed',t);}
   hits.push({type:'dog',x:dp.x-12,y:dp.y-19,w:25,h:24});
  }
+ // The merchant stands in front of the puppy (merchant ground y=123 vs path y=117).
+ // Draw and register the merchant after the puppy, so the visible foreground also wins taps.
+ if(M.weekendKey(s.lastDay)&&visible(94,34)){
+  const x=119,y=119;shadow(ctx,x-8,y+2,18,4);
+  // straw-hatted visiting merchant, a produce basket and subtle idle movement
+  const bob=Math.sin(t*2.5)>.7?1:0;
+  R(ctx,x-6,y-20-bob,13,3,'#9a794a');R(ctx,x-4,y-25-bob,9,6,'#d6b66f');R(ctx,x-9,y-20-bob,18,2,'#b89152');
+  R(ctx,x-4,y-17-bob,9,7,'#efc59a');R(ctx,x+1,y-15-bob,1,1,'#705241');R(ctx,x-5,y-10-bob,11,10,'#7f9562');R(ctx,x-2,y-10-bob,5,9,'#b78c53');
+  R(ctx,x-4,y,3,4,'#76593d');R(ctx,x+2,y,3,4,'#76593d');R(ctx,x+6,y-8,9,8,'#a77b4a');R(ctx,x+7,y-10,7,3,'#648c49');R(ctx,x+9,y-10,3,3,'#cc644a');
+  bubble(ctx,x,y-27,'ready',t);hits.push({type:'merchant',x:x-12,y:y-34,w:29,h:40});
+ }
  // Integrated decor on original continuous grass; no colored platforms.
  for(const item of l.decorItems.filter(v=>v.key!=='arch').sort((a,b)=>a.y-b.y)){
   if(!visible(item.y-42,55))continue;decor(ctx,item.key,item.x,item.y,t);
@@ -335,11 +338,14 @@ function draw(ctx,s,t,view,camera,effects=[],night=(new Date().getHours()<8||new
 }
 function hitAt(frame,x,y){const p=frame.transform,xx=(x-p.x)/p.z,yy=(y-p.y)/p.z;for(let i=frame.hits.length-1;i>=0;i--){let r=frame.hits[i];const top=(r.type==='plot'||r.type==='expandPlot')?r.y-15:r.type==='pond'?r.y-7:r.y;if(xx>=r.x&&xx<=r.x+r.w&&yy>=top&&yy<=r.y+r.h)return r;}return null}
 function mount(canvas,onSelect,nightMode=()=>M.isNight(),dogHour=()=>new Date().getHours()){
- const context=canvas.getContext('2d',{alpha:false});let state=null,active=false,raf=0,lastDraw=0,frame=null,effects=[],lastWorld=null,view={width:320,height:420},camera={x:160,y:201,zoom:1},pointer=null,lastT=0,placement=null,dogTrack={};
+ const context=canvas.getContext('2d',{alpha:false});let state=null,active=false,raf=0,lastDraw=0,frame=null,effects=[],lastWorld=null,view={width:320,height:420},camera={x:160,y:201,zoom:1},pointer=null,lastT=0,placement=null,dogTrack={},following=false,savedCamera=null;
  function fit(){if(!state)return;const l=layout(state,placement);camera={x:l.width/2,y:l.height/2,zoom:Math.min(view.width/l.width,view.height/l.height)};}
  function resize(){const rect=canvas.getBoundingClientRect();if(!rect.width||!rect.height)return;const next={width:320,height:Math.max(200,Math.round(320*rect.height/rect.width))};if(next.width!==view.width||next.height!==view.height||canvas.width!==next.width||canvas.height!==next.height){view=next;canvas.width=view.width;canvas.height=view.height;fit()}}
  function restrict(){if(!state)return;let l=layout(state,placement),hw=view.width/(2*camera.zoom),hh=view.height/(2*camera.zoom);camera.x=hw*2>=l.width?l.width/2:clamp(camera.x,hw,l.width-hw);camera.y=hh*2>=l.height?l.height/2:clamp(camera.y,hh,l.height-hh)}
- function renderAt(time){if(!state||!active||!context)return;lastT=time/1000;effects=effects.filter(e=>lastT-e.start<1.1);frame=draw(context,state,lastT,view,camera,effects,nightMode(),placement,dogHour(),dogTrack)}
+ function renderAt(time){if(!state||!active||!context)return;lastT=time/1000;if(following&&state.dog){
+  const dp=dogTrack.x===undefined?dogPosition(state,lastT,layout(state,placement),dogHour()):dogTrack;
+  camera.zoom=1.35;camera.x=dp.x;camera.y=dp.y-12;restrict();
+ }effects=effects.filter(e=>lastT-e.start<1.1);frame=draw(context,state,lastT,view,camera,effects,nightMode(),placement,dogHour(),dogTrack)}
  function loop(time){raf=0;if(!active)return;if(time-lastDraw>=40){lastDraw=time;resize();renderAt(time)}raf=requestAnimationFrame(loop)}
  function setActive(v){active=!!v;if(active){resize();if(!raf)raf=requestAnimationFrame(loop)}else if(raf){cancelAnimationFrame(raf);raf=0;pointer=null;}}
  function setState(s){if(state!==s)dogTrack={};state=s;const size=layout(s,placement).height;if(lastWorld!==size){lastWorld=size;fit();restrict()}if(active){resize();renderAt(performance.now());}}
@@ -352,7 +358,11 @@ function mount(canvas,onSelect,nightMode=()=>M.isNight(),dogHour=()=>new Date().
  canvas.addEventListener('keydown',e=>{let acted=true;if(e.key==='ArrowUp')camera.y-=25/camera.zoom;else if(e.key==='ArrowDown')camera.y+=25/camera.zoom;else if(e.key==='ArrowLeft')camera.x-=25/camera.zoom;else if(e.key==='ArrowRight')camera.x+=25/camera.zoom;else if(e.key==='+')zoom(1.2);else if(e.key==='-')zoom(1/1.2);else acted=false;if(acted){e.preventDefault();restrict();renderAt(performance.now())}});
  function focusArea(type,id){if(!state)return;const l=layout(state,placement);let target=type==='barn'?(l.barns.find(b=>b.id===id)||l.barns[0]||l.nextBarn):type==='decor'?l.decorSpots.find(v=>v.id===id):null;if(!target)return;camera.zoom=Math.min(1.1,view.width/l.width);camera.x=l.width/2;camera.y=target.y+(target.h||0)/2;restrict();renderAt(performance.now());}
  function setPlacement(key){placement=key||null;if(state){lastWorld=layout(state,placement).height;fit();restrict();renderAt(performance.now());}}
- return {setState,setActive,zoom,focusArea,setPlacement,overview(){fit();renderAt(performance.now())},flash(id,kind){if(id!=null)effects.push({id,kind,start:performance.now()/1000})},getFrame:()=>frame};
+ function followDog(value){
+  if(value&&!following){savedCamera={...camera};following=true;resize();renderAt(performance.now());}
+  else if(!value&&following){following=false;resize();if(savedCamera)camera=savedCamera;savedCamera=null;restrict();renderAt(performance.now());}
+ }
+ return {setState,setActive,zoom,focusArea,setPlacement,followDog,overview(){fit();renderAt(performance.now())},flash(id,kind){if(id!=null)effects.push({id,kind,start:performance.now()/1000})},getFrame:()=>frame};
 }
 const api={DOG_SPEED,DOG_WALK_FRAMES,dogSprite,dogPosition,layout,draw,hitAt,henPos,cowPos,icon,mount};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.RanchWorld=api;
 })(typeof window!=='undefined'?window:globalThis);

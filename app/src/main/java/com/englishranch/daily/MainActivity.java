@@ -30,7 +30,8 @@ public class MainActivity extends Activity {
     private WebView web;
     private static final int REQUEST_NOTIFY = 17, REQUEST_DOG_MIC = 18;
     private OfflineDogSpeech dogEngine;
-    private String dogRequest;
+    private String dogRequest, speechGrammar;
+    private boolean readingSpeech;
     private boolean dogPermissionPending;
     private static final int EXPORT_BACKUP = 41, IMPORT_BACKUP = 42;
     private static final int MAX_BACKUP = 512 * 1024;
@@ -102,18 +103,38 @@ public class MainActivity extends Activity {
             }catch(Exception e){return 3;}
         }
 
-        // Offline command recognition is integrated into the APK (no system service).
+        // Shared single native recorder; distinct dog and textbook word grammar.
         @JavascriptInterface public void listenDog(String request) {
+            listenSpeech(request,DogCommandPolicy.GRAMMAR,false);
+        }
+        @JavascriptInterface public void listenWord(String request,String vocabulary) {
+            if(request==null||!request.matches("[0-9]{1,16}"))return;
+            try {
+                if(vocabulary==null||vocabulary.length()>12000)throw new IllegalArgumentException();
+                JSONArray supplied=new JSONArray(vocabulary),grammar=new JSONArray();
+                if(supplied.length()<10||supplied.length()>350)throw new IllegalArgumentException();
+                java.util.LinkedHashSet<String> unique=new java.util.LinkedHashSet<>();
+                for(int i=0;i<supplied.length();i++){
+                    String phrase=WordSpeechPolicy.normalize(supplied.getString(i));
+                    if(!WordSpeechPolicy.validPhrase(phrase))throw new IllegalArgumentException();
+                    unique.add(phrase);
+                }
+                for(String phrase:unique)grammar.put(phrase);
+                grammar.put("[unk]");
+                listenSpeech(request,grammar.toString(),true);
+            }catch(Exception e){runOnUiThread(()->sendDogSpeech(request,"error","词库识别暂不可用，请重试。",null));}
+        }
+        private void listenSpeech(String request,String grammar,boolean reading){
             if(request==null||!request.matches("[0-9]{1,16}"))return;
             runOnUiThread(()->{
                 cancelDogRecognition(false);
-                dogRequest=request;
+                dogRequest=request;speechGrammar=grammar;readingSpeech=reading;
                 try{
                     if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){
                         dogPermissionPending=true;
                         requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},REQUEST_DOG_MIC);
                     }else beginDogRecognition();
-                }catch(Exception e){finishDogRecognition("error","语音识别暂不可用，请使用手动指令。",null);}
+                }catch(Exception e){finishDogRecognition("error","语音识别暂不可用，请重试。",null);}
             });
         }
         @JavascriptInterface public void cancelDogSpeech(String request) {
@@ -171,14 +192,14 @@ public class MainActivity extends Activity {
         if(dogRequest==null||isFinishing())return;
         dogPermissionPending=false;
         if(dogEngine==null){finishDogRecognition("error","离线识别引擎尚未准备好。",null);return;}
-        dogEngine.start(dogRequest);
+        dogEngine.start(dogRequest,speechGrammar,readingSpeech);
     }
     @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] grants){
         super.onRequestPermissionsResult(requestCode,permissions,grants);
         if(requestCode==REQUEST_DOG_MIC&&dogPermissionPending&&dogRequest!=null){
             dogPermissionPending=false;
             if(grants.length>0&&grants[0]==PackageManager.PERMISSION_GRANTED)beginDogRecognition();
-            else finishDogRecognition("error","未授予麦克风权限，可以继续使用手动指令。",null);
+            else finishDogRecognition("error","未授予麦克风权限，请在手机设置中允许后再试。",null);
         }
     }
     private String jsQuote(String v){return JSONObject.quote(v).replace(String.valueOf((char)0x2028),"\\u2028").replace(String.valueOf((char)0x2029),"\\u2029");}

@@ -20,7 +20,7 @@ A.equal(up.rulesVersion,5);A.deepEqual(up.decorOwned,{flowers:1,bench:1,lantern:
 const answer=(state,order)=>M.answerMerchant(state,order.week,M.merchantBlanks(order).map(i=>M.merchantQuestions(order)[order.quiz.index].word[i]).join(''),order.quiz.index);
 for(let i=0;i<160;i++){const day=M.shiftDate('2026-12-26',7*i),o=M.buildOrder(day);let cost=0;
  for(const [k,n] of Object.entries(o.items)){A.equal(n%M.crops[k].yield,0);cost+=n/M.crops[k].yield*(M.RES[M.crops[k].seed].cost+M.crops[k].days-1);}
- A.equal(cost,50);A.equal(o.riceCost,50);A.ok(o.payout/o.base>=1.2&&o.payout/o.base<=1.3);A.equal(M.weekendKey(M.shiftDate(day,1)),day);A.deepEqual(o,M.buildOrder(day));}
+ A.equal(cost,35);A.equal(o.riceCost,35);A.ok(o.payout/o.base>=1.2&&o.payout/o.base<=1.3);A.equal(M.weekendKey(M.shiftDate(day,1)),day);A.deepEqual(o,M.buildOrder(day));}
 A.equal(M.currentMerchant(s),null);M.advance(s,'2026-12-26');const o=M.currentMerchant(s);A.equal(o.week,'2026-12-26');no(M.acceptOrder(s,o.week));no(M.answerMerchant(s,o.week,'',0));A.equal(o.quiz.errors,0);
 const wrong='z'.repeat(M.merchantBlanks(o).length);no(M.answerMerchant(s,o.week,wrong,0));no(M.answerMerchant(s,o.week,wrong,0));A.equal(o.quiz.errors,2);
 A.deepEqual(M.parseBackup(M.makeBackup(s),B),s);
@@ -35,4 +35,4 @@ const wrong2='z'.repeat(M.merchantBlanks(other).length);for(let i=0;i<3;i++)no(M
 A.deepEqual(M.parseBackup(M.makeBackup(s),B),s);const bad=clone(s);bad.merchant.visits[o.week].payout++;A.throws(()=>M.parseBackup(JSON.stringify(bad),B));
 const original=M.newState('2026-12-25'),before=JSON.stringify(original),d=D.create(original);const v=D.merchantWeekend(d);A.equal(v.week,'2026-12-26');ok(D.merchantQuiz(d));A.equal(d.state.rice,20+d.state.dog.totalFound);ok(M.acceptOrder(d.state,v.week));ok(D.merchantFill(d));ok(D.merchantDelivery(d));ok(M.deliverOrder(d.state,v.week));A.equal(d.state.gold,v.payout);A.equal(JSON.stringify(original),before);
 for(const key of ['chickenFeed','cowFeed','fishFeed','apple','appleSeed','appleYoung','appleTree','merchant','merchantBasket'])A.ok(fs.statSync(__dirname+'/../app/src/main/assets/illustrations/'+key+'.jpg').size>1000);
-console.log('PASS: 11 decorations and independent placement, v3 migration, 160 exact-50-rice orders, 20–30% premiums, weekend/retry/reward persistence, atomic delivery and expiry, backup validation and isolated merchant QA.');
+console.log('PASS: 11 decorations and independent placement, v3 migration, 160 exact-35-rice orders, 20–30% premiums, weekend/retry/reward persistence, atomic delivery and expiry, backup validation and isolated merchant QA.');
