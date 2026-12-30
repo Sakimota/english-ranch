@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - main
+      - dragon
 
 jobs:
   build:
@@ -17,7 +17,7 @@ jobs:
         run: node tools/check-voice-assets.js
 
       - name: Run game model regression tests
-        run: node tools/test-game.js && node tools/test-v12.js && node tools/test-v121.js && node tools/test-v122.js && node tools/test-v13.js && node tools/test-v14.js && node tools/test-ui-v14.js && node tools/test-v141.js && node tools/test-v142.js
+        run: node tools/test-game.js && node tools/test-v12.js && node tools/test-v121.js && node tools/test-v122.js && node tools/test-v13.js && node tools/test-v14.js && node tools/test-ui-v14.js && node tools/test-v141.js && node tools/test-v142.js && node tools/test-dragon-edition.js
 
       - name: Test offline model staging and APK checks
         run: python3 tools/test-offline-model.py
@@ -79,7 +79,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: english-ranch-apk
+          name: english-ranch-dragon-apk
           path: app/build/outputs/apk/debug/app-debug.apk
 
       - name: Remove temporary key copy
