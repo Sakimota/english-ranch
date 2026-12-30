@@ -186,18 +186,18 @@ function openDecorItem(id){
 }
 function dogStatus(){
  const mode=M.dogMode(state,dogHour());
- return {sleep:'睡觉中 · 21:00–08:00',hungry:'饿啦，需要补充狗粮',sit:'乖乖坐下',stay:'安静地待在原地',home:'回到狗屋',roam:'在牧场散步'}[mode];
+ return {sleep:'睡觉中 · 21:00–08:00',hungry:'饿啦，需要补充龙粮',sit:'乖乖坐下',stay:'安静地待在原地',home:'回到龙屋',roam:'在牧场散步'}[mode];
 }
 function updateDogRibbon(){
  const d=state.dog;$('dogTitle').textContent=M.dogName(state);$('dogSummary').textContent=M.dogSleeping(dogHour())?'睡觉':!d.foodDays?'饿啦':'Lv.'+M.dogLevel(state);
  $('dogBtn').classList.toggle('dog-hungry',!d.foodDays);
 }
 function openDogName(first=false){
- const body=openModal(first?'欢迎小狗来到牧场！':'给小狗取名字');
- const row=E('div','dog-intro');row.append(sprite('dog'),E('div','dog-intro-copy',first?'你的新伙伴和小木屋已准备好！还送你3天狗粮。':'给伙伴取一个喜欢的名字吧。'));body.append(row);
- const field=E('input','dog-name-field');field.type='text';field.maxLength=24;field.placeholder='输入小狗名字（1–12个字符）';field.setAttribute('aria-label','小狗名字');field.value=state.dog.name||'';body.append(field);
+ const body=openModal(first?'欢迎小龙来到牧场！':'给小龙取名字');
+ const row=E('div','dog-intro');row.append(sprite('dog'),E('div','dog-intro-copy',first?'你的新伙伴和小龙屋已准备好！还送你3天龙粮。':'给伙伴取一个喜欢的名字吧。'));body.append(row);
+ const field=E('input','dog-name-field');field.type='text';field.maxLength=24;field.placeholder='输入小龙名字（1–12个字符）';field.setAttribute('aria-label','小龙名字');field.value=state.dog.name||'';body.append(field);
  const submit=()=>{if(act(M.renameDog,[field.value]).ok)openDog();};
- body.append(button('确认名字',submit,'primary wide'),button(first?'先叫小狗':'取消',()=>{if(first)act(M.renameDog,['小狗']);openDog();},'outline wide'));
+ body.append(button('确认名字',submit,'primary wide'),button(first?'先叫小龙':'取消',()=>{if(first)act(M.renameDog,['小龙']);openDog();},'outline wide'));
  field.addEventListener('keydown',e=>{if(e.key==='Enter')submit()});
 }
 // Shared single-session offline recognition. Dog and reading grammars are separate.
@@ -261,18 +261,18 @@ function openDogVoice(){
 function openDog(message=''){
  if(placingDecor)cancelPlacement();dateRefresh();const d=state.dog,level=M.dogLevel(state),sleep=M.dogSleeping(dogHour()),body=openModal(M.dogName(state)+' · 我的伙伴');
  const row=E('div','dog-intro'),info=E('div','dog-intro-copy');
- info.append(E('h3','',M.dogName(state)),E('p','dog-state',dogStatus()),button(d.name?'修改名字':'给小狗取名',()=>openDogName(false),'outline'));
+ info.append(E('h3','',M.dogName(state)),E('p','dog-state',dogStatus()),button(d.name?'修改名字':'给小龙取名',()=>openDogName(false),'outline'));
  row.append(sprite(d.command==='sit'?'dogSit':'dog'),info);body.append(row);
  const stats=E('div','dog-status-grid');
  const card=(heading,value,desc)=>{let e=E('div','dog-stat');e.append(E('small','',heading),E('b','',value),E('small','',desc));return e;};
- stats.append(card('好感度','Lv.'+level+' · '+d.affinity+'/24','下一级 '+(level===3?'已满级':M.DOG_LEVELS[level+1]+' 点')),card('狗粮','剩余 '+d.foodDays+' 天','仓库 '+state.items.dogFood+' 袋'),card('每天寻回','🌾 '+(d.foodDays?level:0)+' 米粒',d.foodDays?'食物充足时':'饥饿暂停'),card('累计带回','🌾 '+d.totalFound,'最近结算 +'+d.lastReward));body.append(stats);
+ stats.append(card('好感度','Lv.'+level+' · '+d.affinity+'/24','下一级 '+(level===3?'已满级':M.DOG_LEVELS[level+1]+' 点')),card('龙粮','剩余 '+d.foodDays+' 天','仓库 '+state.items.dogFood+' 袋'),card('每天寻回','🌾 '+(d.foodDays?level:0)+' 米粒',d.foodDays?'食物充足时':'饥饿暂停'),card('累计带回','🌾 '+d.totalFound,'最近结算 +'+d.lastReward));body.append(stats);
  const track=E('div','track dog-track'),fill=E('i');fill.style.width=(d.affinity/24*100)+'%';track.append(fill);body.append(track);
- if(d.rewardDay===state.lastDay&&d.lastReward)body.append(E('p','dog-reward','小狗带回了 '+d.lastReward+' 颗米粒，已放入你的钱包！'));
+ if(d.rewardDay===state.lastDay&&d.lastReward)body.append(E('p','dog-reward','小龙带回了 '+d.lastReward+' 颗米粒，已放入你的钱包！'));
  if(!d.foodDays)body.append(E('p','sheet-note',M.dogName(state)+'饿啦，不愿意玩耍。喂食后会恢复活力。'));
- const feed=E('div','dog-actions');feed.append(button('购买狗粮 · 1金币',()=>{if(act(M.buy,['dogFood',1]).ok)openDog('狗粮已放入仓库。')},'outline',!canGold(1)),button(d.foodDays?'狗粮充足':'喂食 1袋 · 3天',()=>{if(act(M.feedDog,[]).ok)openDog()},'primary',!!d.foodDays||!state.items.dogFood));body.append(feed);
- body.append(button(sleep?'小狗正在睡觉':d.petDay===state.lastDay?'再摸摸小狗':'摸摸小狗 · 好感 +1',()=>{if(act(M.petDog,[dogHour()]).ok)openDog()},'primary wide',sleep||!d.foodDays));
+ const feed=E('div','dog-actions');feed.append(button('购买龙粮 · 1金币',()=>{if(act(M.buy,['dogFood',1]).ok)openDog('龙粮已放入仓库。')},'outline',!canGold(1)),button(d.foodDays?'龙粮充足':'喂食 1袋 · 3天',()=>{if(act(M.feedDog,[]).ok)openDog()},'primary',!!d.foodDays||!state.items.dogFood));body.append(feed);
+ body.append(button(sleep?'小龙正在睡觉':d.petDay===state.lastDay?'再摸摸小龙':'摸摸小龙 · 好感 +1',()=>{if(act(M.petDog,[dogHour()]).ok)openDog()},'primary wide',sleep||!d.foodDays));
  body.append(button('前往牧场语音互动',()=>{closeModal();openDogVoice()},'outline wide'));
- body.append(E('p','sheet-note','每天00:00结算前一日寻回的米粒。狗粮每个自然日消耗1天；饥饿每天降低2点好感，不会离开牧场；21:00回狗屋，08:00起床。'));
+ body.append(E('p','sheet-note','每天00:00结算前一日寻回的米粒。龙粮每个自然日消耗1天；饥饿每天降低2点好感，不会离开牧场；21:00回龙屋，08:00起床。'));
 }
 $('dogBtn').onclick=()=>openDog();
 function updateMerchantRibbon(){
@@ -329,7 +329,7 @@ $('cancelPlacement').onclick=cancelPlacement;
 function openCare(){
  dateRefresh();render();const body=openModal('牧场照料清单');
  const groups=[
- ['小狗',[[M.dogName(state),state.dog.foodDays?'剩余 '+state.dog.foodDays+' 天狗粮':'需要狗粮',{type:'dogStatus'}]]],
+ ['小龙',[[M.dogName(state),state.dog.foodDays?'剩余 '+state.dog.foodDays+' 天龙粮':'需要龙粮',{type:'dogStatus'}]]],
  ['农田',state.plots.map((p,i)=>['农田 '+(i+1)+(p.crop?' · '+M.crops[p.crop].label:''),!p.crop?'待播种':M.cropReady(p)?'可收获':p.watered===state.lastDay?'已浇水':'待浇水',{type:'plot',id:p.id}])],
  ['母鸡',state.hens.map((h,i)=>['母鸡 '+(i+1),(h.fed===state.lastDay?'已喂食':'待喂食')+(h.eggs?' · 可收蛋 '+h.eggs:''),{type:'hen',id:h.id}])],
  ['奶牛',state.cows.map((c,i)=>['奶牛 '+(i+1),(c.fed===state.lastDay?'已喂食':'待喂食')+(c.milk?' · 可收奶 '+c.milk+' 瓶':''),{type:'cow',id:c.id}])],
@@ -437,7 +437,7 @@ function openMusic(){const body=openModal('背景音乐');const info=E('p','shee
  body.append(info,row,bar,button('完成',closeModal,'primary wide'));
 }
 $('musicSettings').onclick=openMusic;
-function openData(){const body=openModal('备份与恢复');if(dev){body.append(E('p','sheet-note','测试数据与正式存档隔离。请先退出开发者测试后，再导入或导出正式存档。'),button('返回测试面板',openDevPanel,'primary wide'));return;}body.append(E('p','sheet-note','备份包含米粒、金币、词库进度、错词、动物、农田、图鉴、装饰、商人订单与英语对话进度、小狗及好感、狗粮、库存与设置。请把 JSON 保存到手机“下载”文件夹或云盘，不要只放在应用内部。导入将替换当前存档，请优先导出当前数据。'),button('导出存档 JSON',exportBackup,'primary wide'),button('导入存档 JSON',()=>{if(window.FarmBridge&&FarmBridge.importBackup)FarmBridge.importBackup();else $('backupPicker').click()},'outline wide'));}
+function openData(){const body=openModal('备份与恢复');if(dev){body.append(E('p','sheet-note','测试数据与正式存档隔离。请先退出开发者测试后，再导入或导出正式存档。'),button('返回测试面板',openDevPanel,'primary wide'));return;}body.append(E('p','sheet-note','备份包含米粒、金币、词库进度、错词、动物、农田、图鉴、装饰、商人订单与英语对话进度、小龙及好感、龙粮、库存与设置。请把 JSON 保存到手机“下载”文件夹或云盘，不要只放在应用内部。导入将替换当前存档，请优先导出当前数据。'),button('导出存档 JSON',exportBackup,'primary wide'),button('导入存档 JSON',()=>{if(window.FarmBridge&&FarmBridge.importBackup)FarmBridge.importBackup();else $('backupPicker').click()},'outline wide'));}
 $('dataSettings').onclick=openData;
 function exportBackup(){if(dev){toast('请退出测试再导出正式存档',true);return;}dateRefresh();store();const raw=M.makeBackup(state);if(window.FarmBridge&&FarmBridge.exportBackup){FarmBridge.exportBackup(raw);return}const a=E('a');a.href=URL.createObjectURL(new Blob([raw],{type:'application/json'}));a.download='英语牧场存档-'+M.dateKey()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
 window.ranchBackupResult=(ok,msg)=>toast(msg,!ok);
@@ -535,9 +535,9 @@ function openDevPanel(){
  const merchant=E('div','dev-grid');
  function merchantTest(fn){const r=fn(dev);resetQuiz();render();openDevPanel();toast(r.text||'已模拟周末',r.ok===false);}
  merchant.append(button('模拟商人来访',()=>merchantTest(D.merchantWeekend),'outline'),button('打开商人页面',openMerchant,'outline'),button('直接答对本周对话',()=>merchantTest(D.merchantQuiz),'outline'),button('一键备齐订单',()=>merchantTest(D.merchantFill),'outline'),button('跳转交货周末',()=>merchantTest(D.merchantDelivery),'outline'),button('下一次来访',()=>devAction(()=>{M.advance(state,M.nextWeekend(state.lastDay));},'已跳至下一次商人来访'),'outline'));body.append(merchant);
- body.append(E('h3','world-list-title','小狗系统测试'),E('p','sheet-note','模拟小狗状态：当前 '+dogHour()+':00 · '+dogStatus()+'。用“模拟下一天”检查每日寻回米粒与粮食消耗。'));
+ body.append(E('h3','world-list-title','小龙系统测试'),E('p','sheet-note','模拟小龙状态：当前 '+dogHour()+':00 · '+dogStatus()+'。用“模拟下一天”检查每日寻回米粒与粮食消耗。'));
  const dog=E('div','dev-grid');
- dog.append(button('打开小狗状态',()=>openDog(),'outline'),button('打开小狗语音窗口',()=>openDogVoice(),'outline'),button('补足3天狗粮',()=>devAction(()=>D.dogTestFood(dev,3),'狗粮已补足'),'outline'),button('模拟缺粮',()=>devAction(()=>D.dogTestFood(dev,0),'小狗现在饥饿'),'outline'),button('补10袋狗粮',()=>devAction(()=>state.items.dogFood+=10),'outline'),button('模拟08:00',()=>devAction(()=>D.setDogHour(dev,8)),'outline'),button('模拟20:00',()=>devAction(()=>D.setDogHour(dev,20)),'outline'),button('模拟21:00',()=>devAction(()=>D.setDogHour(dev,21)),'outline'),button('恢复实际时间',()=>devAction(()=>{D.setDogHour(dev,null);D.setPhase(dev,'auto');}),'outline'));
+ dog.append(button('打开小龙状态',()=>openDog(),'outline'),button('打开小龙语音窗口',()=>openDogVoice(),'outline'),button('补足3天龙粮',()=>devAction(()=>D.dogTestFood(dev,3),'龙粮已补足'),'outline'),button('模拟缺粮',()=>devAction(()=>D.dogTestFood(dev,0),'小龙现在饥饿'),'outline'),button('补10袋龙粮',()=>devAction(()=>state.items.dogFood+=10),'outline'),button('模拟08:00',()=>devAction(()=>D.setDogHour(dev,8)),'outline'),button('模拟20:00',()=>devAction(()=>D.setDogHour(dev,20)),'outline'),button('模拟21:00',()=>devAction(()=>D.setDogHour(dev,21)),'outline'),button('恢复实际时间',()=>devAction(()=>{D.setDogHour(dev,null);D.setPhase(dev,'auto');}),'outline'));
  for(let n=0;n<=3;n++)dog.append(button('好感 Lv.'+n,()=>devAction(()=>D.dogTestLevel(dev,n),'好感度已设置'),'outline'));
  for(const phrase of Object.keys(M.DOG_COMMANDS))dog.append(button('识别：'+phrase,()=>devAction(()=>{const r=D.dogTestVoice(dev,phrase);toast(r.text,!r.ok);}), 'outline'));body.append(dog);
  body.append(E('h3','world-list-title','测试存档'),button('恢复正式存档的测试副本',()=>resetDev(false),'outline wide'),button('建立全新测试牧场',()=>resetDev(true),'outline wide'),button('修改开发者密码',openChangePin,'outline wide'),button('退出测试 · 恢复正式存档',endDev,'dev-exit wide'));

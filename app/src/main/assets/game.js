@@ -5,7 +5,7 @@ const R='rice',G='gold';
 const RES={
  cornSeed:{name:'玉米种子',cost:2,art:12},tomatoSeed:{name:'番茄种子',cost:2,art:13},appleSeed:{name:'苹果种子',cost:3,art:'appleSeed'},
  water:{name:'一壶水',cost:1,art:14},chickenFeed:{name:'鸡饲料',cost:2,art:'chickenFeed'},cowFeed:{name:'牛饲料',cost:3,art:'cowFeed'},
- dogFood:{name:'狗粮',goldCost:1,art:'dogFood'},fry:{name:'鱼苗',cost:3,art:10},fishFeed:{name:'鱼饲料',cost:2,art:'fishFeed'},
+ dogFood:{name:'龙粮',goldCost:1,art:'dogFood'},fry:{name:'鱼苗',cost:3,art:10},fishFeed:{name:'鱼饲料',cost:2,art:'fishFeed'},
  corn:{name:'玉米',sale:1,art:3},tomato:{name:'番茄',sale:1,art:5},egg:{name:'鸡蛋',sale:1,art:8},fish:{name:'成鱼',sale:6,art:11},apple:{name:'苹果',sale:1,art:'apple'},milk:{name:'牛奶',sale:4,art:'milk'}
 };
 const EXPANSION={hen:{name:'购买母鸡',cost:10,art:7},plot:{name:'开垦农田',cost:10,art:0},pond:{name:'开垦鱼塘',cost:20,art:9},barn:{name:'扩建牛栏',cost:25,art:'barn'},cow:{name:'购买奶牛',cost:20,art:'cow'}};
@@ -209,12 +209,12 @@ function placeDecor(s,id,slot){
  if(s.decorPositions[id]===slot)return no('已经摆在这里');
  s.decorPositions[id]=slot;return ok('已布置'+DECOR[key].name);
 }
-// Loyal puppy: perpetual companion, a three-calendar-day food bag; rewards settle only
+// Loyal dragon: perpetual companion, a three-calendar-day food bag; rewards settle only
 // for days on which food was actually available. Never create resources in the animation.
-const DOG_COMMANDS={'sit':{action:'sit',label:'坐下'},'stay':{action:'stay',label:'别动'},'come back home':{action:'home',label:'回狗屋'},'go have fun':{action:'roam',label:'自由玩耍'}};
+const DOG_COMMANDS={'sit':{action:'sit',label:'坐下'},'stay':{action:'stay',label:'别动'},'come back home':{action:'home',label:'回龙屋'},'go have fun':{action:'roam',label:'自由玩耍'}};
 const DOG_LEVELS=[0,3,12,24];
 const newDog=()=>({name:'',foodDays:3,affinity:3,petDay:null,voiceDay:null,command:'roam',lastReward:0,rewardDay:null,totalFound:0});
-const dogName=s=>s.dog.name||'小狗';
+const dogName=s=>s.dog.name||'小龙';
 const dogLevel=s=>s.dog.affinity>=24?3:s.dog.affinity>=12?2:s.dog.affinity>=3?1:0;
 const dogSleeping=hour=>hour>=21||hour<8;
 const dogMode=(s,hour)=>dogSleeping(hour)?'sleep':!s.dog.foodDays?'hungry':s.dog.command;
@@ -224,12 +224,12 @@ function renameDog(s,name){
  s.dog.name=v;return ok('新朋友 '+v+' 来到牧场！');
 }
 function feedDog(s){
- if(s.dog.foodDays>0)return no('还有 '+s.dog.foodDays+' 天狗粮，不需要提前拆新袋');
- if(!s.items.dogFood)return no('狗粮不足，去市场购买吧');
+ if(s.dog.foodDays>0)return no('还有 '+s.dog.foodDays+' 天龙粮，不需要提前拆新袋');
+ if(!s.items.dogFood)return no('龙粮不足，去市场购买吧');
  s.items.dogFood--;s.dog.foodDays=3;dogIncrease(s,1);return ok(dogName(s)+'吃饱啦！一袋能吃3天','feed');
 }
 function petDog(s,hour){
- if(dogSleeping(hour))return no('小狗睡着了，明早再来陪它玩吧');
+ if(dogSleeping(hour))return no('小龙睡着了，明早再来陪它玩吧');
  if(!s.dog.foodDays)return no(dogName(s)+'饿了，先喂它再一起玩吧');
  if(s.dog.petDay===s.lastDay)return ok(dogName(s)+'摇了摇尾巴！今天的抚摸好感已增加');
  s.dog.petDay=s.lastDay;dogIncrease(s,1);return ok('抚摸成功，好感度 +1！');
@@ -238,7 +238,7 @@ function normalizeDogSpeech(v){return String(v||'').toLowerCase().replace(/[^a-z
 function matchDogCommand(v){const q=normalizeDogSpeech(v);return Object.prototype.hasOwnProperty.call(DOG_COMMANDS,q)?q:null;}
 function commandDog(s,phrase,hour,voice=false){
  const q=matchDogCommand(phrase);if(!q)return no('没有听懂这个指令，再试一次吧');
- if(dogSleeping(hour))return no('小狗已经睡觉了，08:00后再玩吧');
+ if(dogSleeping(hour))return no('小龙已经睡觉了，08:00后再玩吧');
  const cmd=DOG_COMMANDS[q];if(!s.dog.foodDays&&cmd.action!=='home')return no(dogName(s)+'饿了，不想玩。先喂食吧');
  s.dog.command=cmd.action;let gained=false;
  if(voice&&s.dog.foodDays&&s.dog.voiceDay!==s.lastDay){s.dog.voiceDay=s.lastDay;dogIncrease(s,1);gained=true;}
@@ -411,7 +411,7 @@ function parseBackup(raw,books){
   if(s.decorSlots!==undefined&&(!Array.isArray(s.decorSlots)||s.decorSlots.length!==6||s.decorSlots.some(k=>k!==null&&(!(DECOR[k]||k==='stones')||!s.decorOwned?.[k]))||new Set(s.decorSlots.filter(Boolean)).size!==s.decorSlots.filter(Boolean).length))throw Error('装饰布置无效');
   if(s.rulesVersion===3){const pos=s.decorPositions;if(!pos||typeof pos!=='object'||Array.isArray(pos)||Object.entries(pos).some(([k,v])=>!DECOR[k]||!s.decorOwned?.[k]||(v!==null&&!validDecorSpots(s,k).some(x=>x.id===v)))||new Set(Object.values(pos).filter(Boolean)).size!==Object.values(pos).filter(Boolean).length)throw Error('装饰摆放位置无效');}
  }
- if(s.rulesVersion===5){const d=s.dog;const dateOK=v=>v===null||(validDate(v)&&v<=s.lastDay);if(!d||typeof d.name!=='string'||[...d.name].length>12||/[<>\x00-\x1f\x7f]/.test(d.name)||!Number.isInteger(d.foodDays)||d.foodDays<0||d.foodDays>3||!Number.isInteger(d.affinity)||d.affinity<0||d.affinity>24||!dateOK(d.petDay)||!dateOK(d.voiceDay)||!dateOK(d.rewardDay)||!['roam','sit','stay','home'].includes(d.command)||!validInt(d.lastReward)||d.lastReward>9||!validInt(d.totalFound)||d.totalFound<d.lastReward)throw Error('小狗存档数据无效');}
+ if(s.rulesVersion===5){const d=s.dog;const dateOK=v=>v===null||(validDate(v)&&v<=s.lastDay);if(!d||typeof d.name!=='string'||[...d.name].length>12||/[<>\x00-\x1f\x7f]/.test(d.name)||!Number.isInteger(d.foodDays)||d.foodDays<0||d.foodDays>3||!Number.isInteger(d.affinity)||d.affinity<0||d.affinity>24||!dateOK(d.petDay)||!dateOK(d.voiceDay)||!dateOK(d.rewardDay)||!['roam','sit','stay','home'].includes(d.command)||!validInt(d.lastReward)||d.lastReward>9||!validInt(d.totalFound)||d.totalFound<d.lastReward)throw Error('小龙存档数据无效');}
  if(s.rulesVersion!==undefined&&![2,3,4,5].includes(s.rulesVersion))throw Error('存档规则版本不支持');
  const ids=[...s.plots,...s.hens,...s.ponds,...barns,...cows,...(s.rulesVersion>=3?fishList(s):[])].map(x=>x.id);if(new Set(ids).size!==ids.length||s.nextId<=Math.max(...ids))throw Error('设施编号有冲突');
  if(s.wrongWords!=null&&(typeof s.wrongWords!=='object'||Array.isArray(s.wrongWords)||Object.entries(s.wrongWords).some(([key,x])=>!x||!Object.prototype.hasOwnProperty.call(books,x.book)||typeof x.en!=='string'||!validInt(x.index)||!validInt(x.count)||!validDate(x.lastDay)||key!==x.book+'|'+canonical(x.en))))throw Error('错词数据无效');

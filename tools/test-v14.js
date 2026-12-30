@@ -1,7 +1,7 @@
 const A=require('node:assert/strict'),M=require('../app/src/main/assets/game.js'),D=require('../app/src/main/assets/developer.js'),W=require('../app/src/main/assets/farm-world.js'),fs=require('node:fs'),vm=require('node:vm');
 const B=vm.runInNewContext(fs.readFileSync(__dirname+'/../app/src/main/assets/words.js','utf8')+'\nBOOKS');
 const ok=x=>A.equal(x.ok,true,x.text),no=x=>A.equal(x.ok,false,x.text),clone=x=>JSON.parse(JSON.stringify(x));
-const s=M.newState('2026-12-29');A.equal(s.rulesVersion,5);A.equal(s.dog.foodDays,3);A.equal(M.dogLevel(s),1);A.equal(M.dogName(s),'小狗');ok(M.renameDog(s,'米粒'));no(M.renameDog(s,'  '));no(M.renameDog(s,'<script>'));A.equal(M.dogName(s),'米粒');
+const s=M.newState('2026-12-29');A.equal(s.rulesVersion,5);A.equal(s.dog.foodDays,3);A.equal(M.dogLevel(s),1);A.equal(M.dogName(s),'小龙');ok(M.renameDog(s,'米粒'));no(M.renameDog(s,'  '));no(M.renameDog(s,'<script>'));A.equal(M.dogName(s),'米粒');
 no(M.buy(s,'dogFood'));s.gold=5;ok(M.buy(s,'dogFood',2));A.equal(s.gold,3);A.equal(s.rice,0);A.equal(s.items.dogFood,2);no(M.feedDog(s));no(M.sell(s,'dogFood'));
 A.equal(M.dogMode(s,7),'sleep');A.equal(M.dogMode(s,8),'roam');A.equal(M.dogMode(s,20),'roam');A.equal(M.dogMode(s,21),'sleep');
 no(M.petDog(s,21));const aff=s.dog.affinity;ok(M.petDog(s,12));ok(M.petDog(s,12));A.equal(s.dog.affinity,aff+1);

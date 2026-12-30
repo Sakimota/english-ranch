@@ -48,33 +48,27 @@ const chickRows=[
  '........rr......','.......rrrr.....','.......rcr......','......oooo......','.....owwwo......','.....owwwok.....','.....owwwooo....','....owwwwwwo....','...owwwwwwwwo...','..owwwwwwwwwwo..','..owwsswwwwswo..','...owsssssssso..','....ooooooo.....','.......g.g......','......gg.gg.....'];
 const chickColors={r:'#bd6651',c:'#da9678',o:'#826c51',w:'#fff1d6',s:'#e4d5b5',g:'#b88744',k:'#c78c38'};
 function hen(c,x,y,t,flip,feed=false){const bob=Math.sin(t*5+x)>0?1:0;shadow(c,x-8,y+1,19,4);px(c,x-8,y-14-bob,chickRows,chickColors,1,flip);if(feed&&Math.sin(t*3+x)>.65){R(c,x+(flip?-10:10),y-2,2,1,'#cba46a');R(c,x+(flip?-12:12),y,1,1,'#cba46a')}}
-// A small golden-and-cream companion and matching wooden den. Coordinate is ground contact.
+// Original jade-and-gold Chinese dragon. Legacy dog identifiers are kept for save/schema compatibility.
 function dogHouse(c,x,y){
- shadow(c,x-3,y+17,29,4);R(c,x,y+5,24,13,'#8a6345');R(c,x+2,y+6,20,12,'#d8ae78');
- for(let yy=y+9;yy<y+18;yy+=4)R(c,x+2,yy,20,1,'#b58c58');
- roof(c,x,y-3,24,12,'#a85f4a','#d38c67','#734e3c');
- R(c,x+8,y+9,9,9,'#644332');R(c,x+10,y+10,5,8,'#3e352b');
- R(c,x+25,y+16,7,3,'#667d58');R(c,x+26,y+16,5,1,'#a4b7a0');
+ // Small Chinese-style pavilion with jade upturned eaves, wooden posts and red lantern.
+ R(c,x+1,y+17,23,2,'#8d7856');R(c,x+2,y+5,21,12,'#826443');
+ R(c,x+4,y+6,17,10,'#dfba82');R(c,x+4,y+7,3,10,'#a85f43');R(c,x+19,y+7,3,10,'#a85f43');
+ R(c,x+8,y+8,10,9,'#705541');R(c,x+10,y+9,6,8,'#4b4935');
+ poly(c,[[x-3,y+2],[x+1,y+3],[x+5,y-1],[x+10,y-4],[x+12,y-5],[x+15,y-3],[x+20,y+1],[x+24,y+3],[x+28,y+1],[x+26,y+7],[x-1,y+7]],'#395b4f');
+ poly(c,[[x-1,y+3],[x+4,y+4],[x+8,y],[x+12,y-3],[x+16,y],[x+21,y+4],[x+26,y+3],[x+25,y+5],[x,y+5]],'#6e9b69');
+ R(c,x+1,y+5,24,1,'#d5b66c');R(c,x+10,y-5,5,2,'#ebc773');
+ R(c,x+25,y+7,2,4,'#9d6244');R(c,x+24,y+10,4,4,'#cf7852');R(c,x+25,y+10,2,1,'#e9bf78');
+ R(c,x+25,y+14,2,2,'#d6b16a');R(c,x+7,y+17,12,2,'#c7ae7b');
 }
-// Three contact-grounded gait poses. Body height stays constant; only paws and tail
-// change. No detached ellipse or dark rectangle is drawn under the puppy.
-const DOG_BODY=['..t.........oooo......','..tt.......obbbbbo....','...tt.....obbbbbbo....','....tt....obbbcbbo....','.....tt...oebcccco....','.....ooooooebccccooo..','....obbbbbbeccccccno..','...obbbbbbbegcccco....','...obbbbbbbggccco.....','...obbbbccccccco......','....obbbcccccco.......','.....ooooooooco.......'];
-const DOG_WALK_FRAMES=[
- [...DOG_BODY,'....oo...oo..oo.......','...oo.....oo.oo.......','...cc........cc.......'],
- [...DOG_BODY,'.....oo...oo.oo.......','.....oo...oo.oo.......','.....cc...cc.cc.......'],
- [...DOG_BODY,'.....oo...oo..oo......','......oo.oo....oo.....','......cc.cc....cc.....']
-];
-DOG_WALK_FRAMES[0][0]='.tt.........oooo......';DOG_WALK_FRAMES[2][0]='...t........oooo......';
-const DOG_SIT=['.......oooo....','......obbbbbo..','.....obbbbbbo..','.....obbbcbbo..','.....oebccccooo','.....oebccccno.','....oobegccco..','...obbbggcco...','..obbbbcccco...','..obbbccccco...','.tobbbccccoo...','..oooooooocoo..','...cc....ccc...'];
-const DOG_COLORS={o:'#71513b',b:'#c99055',c:'#f4ddaf',t:'#b77e45',g:'#72936a',e:'#987044',n:'#45372b'};
+const DOG_COLORS={"o":"#39554a","g":"#55966f","j":"#77b88a","l":"#a4cf92","s":"#397860","b":"#f2d48b","c":"#fff0bc","h":"#c78b48","y":"#edb95b","r":"#bd6b49","m":"#d88e59","n":"#2e3d38","w":"#fff9e9","p":"#d89778"};
+const DOG_WALK_FRAMES=[[".......................o........","...............o.oy...oyo..oy...","...............yyoy....oyoyyo...",".................yyo....oyo.....","...o..............oyooooooo.....","...oyoo..........oorggggggoo....","..ooyyyo.........rrrjjjjjjgoo...","..oyyyyoo.......orrgjjjwnnjgg...","..ooyooo........omrgjjgnnngggocc","...ososo.......ormrgjggnnngggoc.","...osjso...o...ormrgggppgooooco.","...ossjo...mo..ormrgggggocccchbo","...ossjso.ooo..morrrgggobccccbbo","....sssjsoooooooorrrgggobbbbbobo",".....ssogjjjjljjjoorrgoobbooocoo","......soggljjjjjljjoorooooooboc.","......ogggjjjjjjgbbbobbbggo.o.cc","......oggbbbbbbbbbbbbbbbbgo....c",".......ogbbbbbbbbbbbbbbbbgo....c","........ogggggbbbbbbbbggoo......",".......ooooooooooooooogoogo.....","......oosoo....og....osogo......","......oooo.....ooo...ooooo......","......bbb......bbb....bbbb......"],[".......................o........","...............o.oy...oyo..oy...","...............yyoy....oyoyyo...","..o..............yyo....oyo.....","..oyoo............oyooooooo.....",".ooyyyo..........oorggggggoo....",".oyyyyoo.........rrrjjjjjjgoo...",".osyooo.........orrgjjjwnnjgg...","..ososso........omrgjjgnnngggocc","..ossjso.......ormrgjggnnngggoc.","...osjso...o...ormrgggppgooooco.","...ossjo...mo..ormrgggggocccchbo","...ossjso.ooo..morrrgggobccccbbo","....sssjsoooooooorrrgggobbbbbobo",".....ssogjjjjljjjoorrgoobbooocoo","......soggljjjjjljjoorooooooboc.","......ogggjjjjjjgbbbobbbggo.o.cc","......oggbbbbbbbbbbbbbbbbgo....c",".......ogbbbbbbbbbbbbbbbbgo....c","........ogggggbbbbbbbbggooo.....",".........ooooooooooooogoogo.....",".........oso.ogo....osoo.ogo....",".........ooo.ooo....ooo..ooo....",".........bbb.bbb....bbb..bbb...."],[".......................o........","...............o.oy...oyo..oy...","...............yyoy....oyoyyo...",".................yyo....oyo.....",".o................oyooooooo.....",".oyoo............oorggggggoo....","ooyyyo...........rrrjjjjjjgoo...","oyyyyoo.........orrgjjjwnnjgg...",".syooss.........omrgjjgnnngggocc",".ooosjso.......ormrgjggnnngggoc.","...osjso...o...ormrgggppgooooco.","...ossjo...mo..ormrgggggocccchbo","...ossjso.ooo..morrrgggobccccbbo","....sssjsoooooooorrrgggobbbbbobo",".....ssogjjjjljjjoorrgoobbooocoo","......soggljjjjjljjoorooooooboc.","......ogggjjjjjjgbbbobbbggo.o.cc","......oggbbbbbbbbbbbbbbbbgo....c",".......ogbbbbbbbbbbbbbbbbgo....c","........ogggggbbbbbbbbggooo.....",".........ooooooooooooogoogoo....","..........oooogoo.ooso.oooggoo..","...........ooooo..oooo....oooo..","............bbb...bbb......bbb.."]];
+const DOG_SIT=[".......................o........","...............o.oy...oyo..oy...","...............yyoy....oyoyyo...","..o..............yyo....oyo.....","..oyoo............oyooooooo.....",".ooyyyo..........oorggggggoo....",".oyyyyoo.........rrrjjjjjjgoo...",".osyooo.........orrgjjjwnnjgg...","..ososso........omrgjjgnnngggocc","..ossjso.......ormrgjggnnngggoc.","...osjso.......ormrgggppgooooco.","...ossjo.......ormrgggggocccchbo","...ossjso..oooooorrrgggobccccbbo","....sssjsoooggggorrrgggobbbbbobo",".....sssjsoggjjggoorrgoobbooocoo","......sssogggjjggjjoorooooooboc.","......ooogggggggggbbobbbgo..o.cc","........oggggggbbbbbbbbbggo....c",".......ogggbbbbbbbbbbbbbggo....c",".......ogggbbbbbbbbbbbbbbo......","......ogggbbbbbbbbbbbbbbbo......",".......ooggggbbbbbbbbbgooo......",".........oogooooggggggoooo......","..........oobbbooooooobbbo......"];
+const DRAGON_SLEEP=["................................","................................","................................","................................","................................","................................","................................","................................","..................y.........y...","................yyyy.....yyyy...","................y.yy.....yy.....","..................yyyoooyyoo....","................o.oyggggyygoo...",".........ooooooogoogggggggggo...","........ooggggggogggggggggggoo..",".......oogggggggoggggggngngggoo.",".......ogggggggoggggggggnggggoo.","......ogggbbbbbogggggggggbbhhbo.",".....ogggbbbbboogggggggggbbbbbo.",".....ogbbbbggggooggggggggbbbbbo.","....ogbbbgbbbbbboggggggggggoooo.","....oggbggbbbbbbgoooooooogooo...","......oogggggggggggggggo.bbbb...","........oooooooooooooooo.bbbb..."];
 function dogSprite(c,x,y,mode,walkFrame=1,flip=false){
- const rest=mode==='sit'||mode==='home'||mode==='hungry'||mode==='sleep';
- if(mode==='sleep'){R(c,x-5,y-4,10,4,'#b98755');R(c,x-4,y-4,8,2,'#e5b77e');R(c,x+1,y-3,1,1,'#654b3d');return;}
  const frame=mode==='roam'?Math.max(0,Math.min(2,Math.floor(walkFrame))):1;
- const rows=rest?DOG_SIT:DOG_WALK_FRAMES[frame],ww=rest?15:22;
- // Paws terminate directly on the ground contact line, including standing/sitting.
- px(c,x-ww/2,y-rows.length,rows,DOG_COLORS,1,flip);
- R(c,x+(flip?-4:4),y-rows.length+3,1,1,'#403326');
+ const rows=mode==='sleep'?DRAGON_SLEEP:['sit','home','hungry'].includes(mode)?DOG_SIT:DOG_WALK_FRAMES[frame];
+ // Every pose rests exactly at ground contact; no detached shadow.
+ px(c,x-16,y-24,rows,DOG_COLORS,1,flip);
 }
 const DOG_HOME={x:24,y:142},DOG_SPEED=12.5,DOG_STEP=3;
 function dogPosition(s,t,lay,hour,track){
@@ -277,15 +271,15 @@ function draw(ctx,s,t,view,camera,effects=[],night=(new Date().getHours()<8||new
  }
  const cows=(s.cows||[]).map((c,i)=>({c,i,pt:cowPos(c,i,l,t)})).filter(x=>x.pt).sort((a,b)=>a.pt.y-b.pt.y);
  for(const a of cows){const {x,y,flip}=a.pt;if(!visible(y-30,50))continue;const fed=a.c.fed===s.lastDay;cow(ctx,x,y,t,flip,fed);if(a.c.milk)bubble(ctx,x,y-23,'milk',t);else if(!fed)bubble(ctx,x,y-23,'feed',t);hits.push({type:'cow',id:a.c.id,index:a.i,x:x-17,y:y-31,w:34,h:38});}
- // The puppy follows only the safe walkway network. Warm doghouse near the farmhouse.
+ // The dragon follows only the safe walkway network. Warm dragon pavilion near the farmhouse.
  const dp=s.dog?dogPosition(s,t,l,dogHour,dogTrack):null;
- if(dp&&visible(dp.y-18,25)){
-  dogSprite(ctx,dp.x,dp.y,dp.mode,dp.walkFrame,dp.flip);if(dp.mode==='sleep'){label(ctx,'Zz',dp.x,dp.y-28,'#6d7898','#f2edda');}
-  else if(dp.mode==='hungry'){bubble(ctx,dp.x,dp.y-22,'feed',t);}
-  hits.push({type:'dog',x:dp.x-12,y:dp.y-19,w:25,h:24});
+ if(dp&&visible(dp.y-26,35)){
+  dogSprite(ctx,dp.x,dp.y,dp.mode,dp.walkFrame,dp.flip);if(dp.mode==='sleep'){label(ctx,'Zz',dp.x,dp.y-29,'#6d7898','#f2edda');}
+  else if(dp.mode==='hungry'){bubble(ctx,dp.x,dp.y-29,'feed',t);}
+  hits.push({type:'dog',x:dp.x-17,y:dp.y-25,w:34,h:29});
  }
- // The merchant stands in front of the puppy (merchant ground y=123 vs path y=117).
- // Draw and register the merchant after the puppy, so the visible foreground also wins taps.
+ // The merchant stands in front of the dragon (merchant ground y=123 vs path y=117).
+ // Draw and register the merchant after the dragon, so the visible foreground also wins taps.
  if(M.weekendKey(s.lastDay)&&visible(94,34)){
   const x=119,y=119;shadow(ctx,x-8,y+2,18,4);
   // straw-hatted visiting merchant, a produce basket and subtle idle movement

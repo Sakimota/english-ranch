@@ -3,11 +3,11 @@ android {
     namespace 'com.englishranch.daily'
     compileSdk 36
     defaultConfig {
-        applicationId 'com.englishranch.daily'
+        applicationId 'com.englishranch.daily.dragon'
         minSdk 23
         targetSdk 35
         versionCode 10
-        versionName '1.4.2'
+        versionName '1.4.2-dragon'
     }
     // For personal internal testing only. Keep the same private key for every APK.
     // CI refuses to build without this configuration (see workflow).

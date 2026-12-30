@@ -20,16 +20,16 @@ const context={console,document,Date:Noon,performance,Audio:class{constructor(){
 context.window=context;vm.createContext(context);for(const f of ['words.js','game.js','developer.js','farm-world.js','ui.js'])vm.runInContext(fs.readFileSync(base+f,'utf8'),context,{filename:f});
 const run=code=>vm.runInContext(code,context),flatten=x=>[x,...x.children.flatMap(flatten)];
 function click(text){let el=flatten(ids.modalBody).find(e=>e.tagName==='button'&&e.textContent===text);A.ok(el,'Missing button '+text);A.ok(!el.disabled,'Disabled: '+text);el.click();}
-A.match(ids.modalTitle.textContent,/欢迎小狗/);flatten(ids.modalBody).find(e=>e.tagName==='input').value='奶糖';click('确认名字');A.equal(run('state.dog.name'),'奶糖');A.equal(run('state.dog.foodDays'),3);
-click('摸摸小狗 · 好感 +1');A.equal(run('state.dog.affinity'),4);
+A.match(ids.modalTitle.textContent,/欢迎小龙/);flatten(ids.modalBody).find(e=>e.tagName==='input').value='奶糖';click('确认名字');A.equal(run('state.dog.name'),'奶糖');A.equal(run('state.dog.foodDays'),3);
+click('摸摸小龙 · 好感 +1');A.equal(run('state.dog.affinity'),4);
 A.ok(!ids.modalBody.textContent.includes('手动指令'));click('前往牧场语音互动');A.match(ids.modalTitle.textContent,/语音互动/);click('🎙 开始离线语音指令');A.equal(bridge.arguments,1);const id=bridge.request;context.ranchDogSpeech(id,'loading','模型加载中','[]');A.match(ids.modalBody.textContent,/模型加载中/);A.equal(run('!!dogListening'),true);context.ranchDogSpeech(id,'listening','请说指令','[]');A.match(ids.modalBody.textContent,/请说指令/);
 context.ranchDogSpeech(id,'result','ok','["sit"]');A.equal(run('state.dog.command'),'sit');A.equal(run('state.dog.affinity'),5);
 click('🎙 开始离线语音指令');const stale=bridge.request;ids.closeModal.click();A.equal(bridge.cancelled,stale);context.ranchDogSpeech(stale,'result','ok','["stay"]');A.equal(run('state.dog.command'),'sit');
 ids.dogBtn.click();A.match(ids.modalTitle.textContent,/我的伙伴/);A.ok(!ids.modalBody.textContent.includes('开始离线语音指令'));click('前往牧场语音互动');click('🎙 开始离线语音指令');context.ranchDogSpeech(bridge.request,'result','ok','["go have fun"]');A.equal(run('state.dog.command'),'roam');A.equal(run('state.dog.affinity'),5);
 click('🎙 开始离线语音指令');context.ranchDogSpeech(bridge.request,'error','本地识别不可用','[]');A.match(ids.modalBody.textContent,/本地识别不可用/);
 A.ok(!ids.modalBody.textContent.includes('家长选择系统语音服务'));click('🎙 开始离线语音指令');context.ranchDogSpeech(bridge.request,'result','ok','["come back home"]');A.equal(run('state.dog.command'),'home');A.equal(run('state.dog.affinity'),5);
-const original=save.english_ranch_v1;for(let i=0;i<7;i++)ids.versionLabel.click();click('验证并进入测试');click('模拟缺粮');click('好感 Lv.3');click('模拟20:00');click('模拟下一天');A.equal(run('state.dog.affinity'),22);click('补足3天狗粮');click('好感 Lv.3');click('模拟下一天');A.equal(run('state.dog.totalFound'),3);
-click('模拟21:00');click('打开小狗语音窗口');A.match(ids.modalBody.textContent,/睡觉中/);A.ok(flatten(ids.modalBody).find(e=>e.textContent==='🎙 开始离线语音指令').disabled);
+const original=save.english_ranch_v1;for(let i=0;i<7;i++)ids.versionLabel.click();click('验证并进入测试');click('模拟缺粮');click('好感 Lv.3');click('模拟20:00');click('模拟下一天');A.equal(run('state.dog.affinity'),22);click('补足3天龙粮');click('好感 Lv.3');click('模拟下一天');A.equal(run('state.dog.totalFound'),3);
+click('模拟21:00');click('打开小龙语音窗口');A.match(ids.modalBody.textContent,/睡觉中/);A.ok(flatten(ids.modalBody).find(e=>e.textContent==='🎙 开始离线语音指令').disabled);
 ids.devBadge.click();click('退出测试 · 恢复正式存档');A.equal(save.english_ranch_v1,original);
 // State/voice split; daily read stage does not award rice until spelling.
 run("closeModal();showPage('learn');quizStage='read';renderQuiz()");

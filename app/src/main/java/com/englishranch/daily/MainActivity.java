@@ -146,7 +146,7 @@ public class MainActivity extends Activity {
             runOnUiThread(()->{
                 pendingBackup=json;
                 Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                    .setType("application/json").putExtra(Intent.EXTRA_TITLE,"英语牧场-存档-"+new java.text.SimpleDateFormat("yyyyMMdd-HHmmss",java.util.Locale.US).format(new java.util.Date())+".json");
+                    .setType("application/json").putExtra(Intent.EXTRA_TITLE,"英语牧场龙龙版-存档-"+new java.text.SimpleDateFormat("yyyyMMdd-HHmmss",java.util.Locale.US).format(new java.util.Date())+".json");
                 try{startActivityForResult(i,EXPORT_BACKUP);}catch(Exception e){pendingBackup=null;reportBackup(false,"无法打开文件保存器");}
             });
         }

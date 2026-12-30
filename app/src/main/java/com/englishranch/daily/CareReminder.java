@@ -19,7 +19,7 @@ import java.util.Locale;
 
 public class CareReminder extends BroadcastReceiver {
     static final String PREFS="ranch_reminders_v1";
-    private static final String ALARM="com.englishranch.daily.CARE";
+    private static final String ALARM="com.englishranch.daily.dragon.CARE";
     private static final String CHANNEL="ranch_care";
     static void schedule(Context context){
         SharedPreferences p=context.getSharedPreferences(PREFS,Context.MODE_PRIVATE);
@@ -56,7 +56,7 @@ public class CareReminder extends BroadcastReceiver {
         PendingIntent open=PendingIntent.getActivity(c,12,launch,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
         String body=current?(pending>0?"还有 "+pending+" 项待浇水或喂食":"今天的照料都完成啦")+(ready>0?"，还有可收获的农产品。":"，快来看看牧场吧！"):"今天的小牧场在等你，打开 App 检查浇水、喂食和收获。";
         Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(c,CHANNEL):new Notification.Builder(c);
-        b.setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle("英语牧场 🌱").setContentText(body)
+        b.setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle("英语牧场·龙龙版 🐲").setContentText(body)
             .setStyle(new Notification.BigTextStyle().bigText(body)).setContentIntent(open).setAutoCancel(true);
         try{manager.notify(23,b.build());}catch(SecurityException ignored){}
     }
